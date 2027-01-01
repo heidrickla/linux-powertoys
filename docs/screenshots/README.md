@@ -14,6 +14,7 @@ does not advertise them; do not simulate capabilities in screenshots.
   and a deliberately held sample file lock.
 - Screenshot studio, ZoomIt and Text extractor use the same synthetic release
   checklist; the app performs the redaction, annotation and OCR.
+- USB over IP shows an actual isolated virtual serial peripheral shared and attached using the native kernel drivers; additional catalog and port views are in [its guide](../usb-over-ip.md).
 - Mouse without Borders shows a sample pairing setup, not a granted session.
 - Existing multi-monitor layout variations remain in [Desk layouts](../desk-layouts.md#layout-examples).
 

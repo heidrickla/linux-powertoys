@@ -1,6 +1,6 @@
 # Linux PowerToys
 
-An independent native GTK desktop toolkit for GNOME (not affiliated with Microsoft PowerToys). Arrange windows, share keyboard and mouse, manage files, inspect disk usage, extract text, and simplify everyday desktop tasks.
+An independent native GTK desktop toolkit for GNOME (not affiliated with Microsoft PowerToys). Arrange windows, share keyboard, mouse and USB peripherals, manage files, inspect disk usage, extract text, and simplify everyday desktop tasks.
 
 [Install](#install-for-your-account) · [Feature gallery](#feature-gallery) · [Quick start](#start-here) · [Tool reference](#tool-reference)
 
@@ -15,10 +15,15 @@ Screenshots from Linux PowerToys running in isolated desktops with sample files 
 | [![Two-display layout editor](docs/desk.png)](docs/desk.png) | [![Mouse without Borders pairing setup](docs/screenshots/mouse-without-borders.png)](docs/screenshots/mouse-without-borders.png) |
 | Arrange windows across displays. [More layout examples](docs/desk-layouts.md#layout-examples). | Prepare a peer session, choose an edge and verify both identities. [Pairing controls](docs/screenshots/mouse-pairing.png). |
 
-| Power Display | Light Switch |
+| USB over IP | Power Display |
 | --- | --- |
-| [![Power Display monitor information](docs/screenshots/power-display.png)](docs/screenshots/power-display.png) | [![Light Switch appearance and schedule](docs/screenshots/light-switch.png)](docs/screenshots/light-switch.png) |
-| Inspect display topology and supported brightness controls. | Switch appearance or schedule light and dark modes. |
+| [![USB over IP sharing a virtual serial peripheral](docs/screenshots/usb-over-ip.png)](docs/screenshots/usb-over-ip.png) | [![Power Display monitor information](docs/screenshots/power-display.png)](docs/screenshots/power-display.png) |
+| Share and attach selected USB peripherals over a trusted, restricted network. [USB/IP setup](docs/usb-over-ip.md). | Inspect display topology and supported brightness controls. |
+
+| Light Switch |
+| --- |
+| [![Light Switch appearance and schedule](docs/screenshots/light-switch.png)](docs/screenshots/light-switch.png) |
+| Switch appearance or schedule light and dark modes. |
 
 | Awake | Focus timer |
 | --- | --- |
@@ -113,6 +118,7 @@ See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the la
 | Disk usage | Scan a selected local directory, compare allocated and logical sizes, and drill into large folders. Read-only and cancellable; links and nested mounts are skipped. |
 | ZoomIt | Magnify a selected image or interactive screenshot, pan with scrollbars, draw red ink, undo or clear annotations, and end the presentation. Static image only; no continuous screen capture. |
 | Mouse without Borders | Pair two local X11 computers with verified per-session certificate fingerprints and optional distribution Deskflow 1.27.0. Edge switching, local return shortcut and timed stop; experimental Wayland uses a separately built nonpersistent portal backend. |
+| USB over IP | Share and import selected Linux USB peripherals through the native USB/IP kernel drivers. Explicit administrator authorization, trusted restricted peers and kernel readback; no auto-export or daemon startup. |
 | Power Display | Inspect monitor topology and refresh rates. Change or restore brightness only when the GNOME compositor advertises an active backlight and verifies readback. External DDC/CI is not yet supported. |
 | Light Switch | Set GNOME light, dark or default appearance and opt into a daily schedule while the app is open. Stop and restore the prior preference without overriding a newer external change. |
 | Awake | Request temporary suspend prevention, optionally keeping the display awake. Stop the request or close the app to release it. |
@@ -142,6 +148,8 @@ cargo build --release --locked
 See [installation and upgrades](docs/install.md) for companion status, occupied shortcuts, upgrade and uninstall behavior.
 
 Mouse without Borders requires the separately installed distribution packages Deskflow 1.27.0 and OpenSSL on both X11 computers. Prepare a fresh identity on each, compare public fingerprints, enter private IPv4 addresses and distinct names, choose controller/receiver and start both. Keep the page open and visible; Stop, hiding the page, closing the app, timeout, lock or an unavailable login session ends the session. Clipboard transfer is disabled, but the backend may clear the receiving clipboard. This is not a background service. Stock Deskflow requests persistent portal grants and clipboard access on Wayland. The experimental Wayland option instead requires the separately built session-only backend and normal compositor approval. Portal scope and denial behavior are tested with a mock portal. Two isolated Ubuntu 26.10 GNOME 51 Wayland guests also passed actual edge activation, remote keyboard input and mouse click, local return and receiver lock/stop tests. Other compositors and physical hardware remain experimental. See [details](docs/mouse-sharing-design.md) and [optional backend build instructions](contrib/deskflow-session-only/README.md).
+
+USB over IP requires distribution USB/IP tools, matching kernel modules and a sender with an administrator-configured restricted listener. USB/IP is not encrypted or authenticated by itself. See [USB over IP setup and verification](docs/usb-over-ip.md).
 
 Text extractor uses the optional distribution-provided Tesseract OCR package (for Debian/Ubuntu: `tesseract-ocr tesseract-ocr-eng`). Install additional language packs as needed. It processes images locally and accepts codes such as `eng+spa`. Capture screen opens the desktop screenshot portal (version 2 or newer); the desktop decides whether area selection is available. No screenshot is requested on startup.
 
