@@ -10,7 +10,7 @@ use crate::{CancellationToken, FileLabError};
 
 const CHUNK: usize = 64 * 1024;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Source {
     pub(crate) path: PathBuf,
     version: Version,

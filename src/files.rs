@@ -736,6 +736,7 @@ impl Workshop {
                             state.refresh();
                             match result {
                                 Ok(out) => {
+                                    out.refresh_older(&mut state.receipts.borrow_mut());
                                     let left = out.receipt.count();
                                     let journal = out.receipt.journal_path().display().to_string();
                                     if left > 0 {

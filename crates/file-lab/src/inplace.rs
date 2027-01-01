@@ -18,6 +18,7 @@ use std::{
 #[derive(Debug, Clone)]
 struct Move {
     old: PathBuf,
+    before: Source,
     new: Source,
 }
 #[derive(Debug)]
@@ -40,6 +41,24 @@ impl RenameReceipt {
 pub struct RenameOutcome {
     pub receipt: RenameReceipt,
     pub issue: Option<String>,
+    restored: Vec<(Source, Source)>,
+}
+impl RenameOutcome {
+    /// Refresh older receipts only when their complete recorded source version
+    /// is exactly the one that the later operation originally verified. This
+    /// accounts for ctime changes during our own moves without accepting any
+    /// intervening external edits.
+    pub fn refresh_older(&self, older: &mut [RenameReceipt]) {
+        for (before, restored) in &self.restored {
+            for receipt in older.iter_mut() {
+                for mv in &mut receipt.moves {
+                    if &mv.new == before {
+                        mv.new = restored.clone();
+                    }
+                }
+            }
+        }
+    }
 }
 fn readable_parent(path: &Path) -> Result<OwnedFd, FileLabError> {
     let fd = open_path(path, OFlags::DIRECTORY)?;
@@ -226,6 +245,7 @@ pub fn rename_in_place(
             let renamed = move_one(&dir, &entry.snapshot, &target)?;
             receipt.moves.push(Move {
                 old: entry.source.clone(),
+                before: entry.snapshot.clone(),
                 new: renamed,
             });
             sync_dir(&dir, &receipt.parent)?;
@@ -242,13 +262,18 @@ pub fn rename_in_place(
             break;
         }
     }
-    Ok(RenameOutcome { receipt, issue })
+    Ok(RenameOutcome {
+        receipt,
+        issue,
+        restored: Vec::new(),
+    })
 }
 
 /// Restore only verified completed moves, reverse order, no overwrite.
 /// Return remaining receipt on failure so the caller can retry.
 pub fn undo_rename(mut receipt: RenameReceipt, cancel: &CancellationToken) -> RenameOutcome {
     let mut issue = None;
+    let mut restored = Vec::new();
     while let Some(m) = receipt.moves.last().cloned() {
         let result = (|| {
             cancel.check()?;
@@ -261,7 +286,8 @@ pub fn undo_rename(mut receipt: RenameReceipt, cancel: &CancellationToken) -> Re
                 &receipt.journal_path,
                 &format!("UNDO PLAN {new:?} -> {old:?}"),
             )?;
-            move_one(&dir, &m.new, &old)?;
+            let verified = move_one(&dir, &m.new, &old)?;
+            restored.push((m.before.clone(), verified));
             receipt.moves.pop();
             sync_dir(&dir, &receipt.parent)?;
             journal_line(
@@ -277,7 +303,11 @@ pub fn undo_rename(mut receipt: RenameReceipt, cancel: &CancellationToken) -> Re
             break;
         }
     }
-    RenameOutcome { receipt, issue }
+    RenameOutcome {
+        receipt,
+        issue,
+        restored,
+    }
 }
 
 #[cfg(test)]
@@ -316,6 +346,52 @@ mod tests {
         assert_eq!(fs::read(&source).unwrap(), b"contents");
         assert!(!target.exists());
         assert!(fs::read_to_string(path).unwrap().contains("UNDONE"));
+    }
+    #[test]
+    fn consecutive_undos_refresh_only_exact_prior_receipts() {
+        let dir = tempfile::Builder::new()
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir()
+            .unwrap();
+        let journal = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a");
+        let b = dir.path().join("b-a");
+        let c = dir.path().join("c-b-a");
+        fs::write(&a, b"original").unwrap();
+        let token = CancellationToken::new();
+        let rename = |path: &PathBuf, prefix: &str| {
+            let plan = preview_rename(
+                std::slice::from_ref(path),
+                &RenameRules {
+                    prefix: prefix.into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let out = rename_in_place(&plan, journal.path(), &token).unwrap();
+            assert!(out.issue.is_none());
+            out.receipt
+        };
+        let mut older = vec![rename(&a, "b-")];
+        let later = rename(&b, "c-");
+        assert!(c.exists());
+        let undo = undo_rename(later, &token);
+        assert!(undo.issue.is_none());
+        undo.refresh_older(&mut older);
+        let undo = undo_rename(older.pop().unwrap(), &token);
+        assert!(undo.issue.is_none());
+        assert_eq!(fs::read(&a).unwrap(), b"original");
+        // A real change between the two forward operations must not be forgiven.
+        let mut older = vec![rename(&a, "b-")];
+        fs::write(&b, b"edited content").unwrap();
+        let later = rename(&b, "c-");
+        let undo = undo_rename(later, &token);
+        assert!(undo.issue.is_none());
+        undo.refresh_older(&mut older);
+        let undo = undo_rename(older.pop().unwrap(), &token);
+        assert!(undo.issue.is_some());
+        assert_eq!(fs::read(&b).unwrap(), b"edited content");
+        assert!(!a.exists());
     }
     #[test]
     fn collision_and_changed_source_refused_before_any_move() {
