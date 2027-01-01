@@ -51,6 +51,7 @@ pub struct RenameRules {
     pub prefix: String,
     pub suffix: String,
     pub replacement: Option<LiteralReplacement>,
+    pub regex: bool,
     pub case: NameCase,
     pub numbering: Option<Numbering>,
     /// Keep the final extension byte-for-byte, using Rust's filename extension rules.
@@ -63,6 +64,7 @@ impl Default for RenameRules {
             prefix: String::new(),
             suffix: String::new(),
             replacement: None,
+            regex: false,
             case: NameCase::Keep,
             numbering: None,
             preserve_extension: true,
@@ -74,7 +76,7 @@ impl Default for RenameRules {
 pub struct RenameEntry {
     pub source: PathBuf,
     pub target_name: String,
-    snapshot: Source,
+    pub(crate) snapshot: Source,
 }
 
 #[derive(Clone, Debug)]
@@ -113,11 +115,31 @@ pub fn preview_rename(
         return Err(FileLabError::EmptySearch);
     }
 
+    let regex = if rules.regex {
+        rules
+            .replacement
+            .as_ref()
+            .map(|rule| {
+                if rule.find.len() > 1024 || rule.replace_with.len() > 1024 {
+                    return Err(FileLabError::InvalidRegex(
+                        "pattern and replacement must each be at most 1024 bytes".into(),
+                    ));
+                }
+                regex::RegexBuilder::new(&rule.find)
+                    .size_limit(256 * 1024)
+                    .dfa_size_limit(256 * 1024)
+                    .build()
+                    .map_err(|e| FileLabError::InvalidRegex(e.to_string()))
+            })
+            .transpose()?
+    } else {
+        None
+    };
     let mut entries = Vec::with_capacity(sources.len());
     let mut names: HashMap<String, PathBuf> = HashMap::with_capacity(sources.len());
     for (index, source) in sources.iter().enumerate() {
         let source = absolute_path(source)?;
-        let target_name = target_name(&source, rules, index)?;
+        let target_name = target_name(&source, rules, regex.as_ref(), index)?;
         let snapshot = Source::snapshot(source.clone())?;
         if let Some(first) = names.insert(target_name.clone(), source.clone()) {
             return Err(FileLabError::NameCollision {
@@ -135,7 +157,12 @@ pub fn preview_rename(
     Ok(RenamePlan { entries })
 }
 
-fn target_name(path: &Path, rules: &RenameRules, index: usize) -> Result<String, FileLabError> {
+fn target_name(
+    path: &Path,
+    rules: &RenameRules,
+    regex: Option<&regex::Regex>,
+    index: usize,
+) -> Result<String, FileLabError> {
     let filename = path
         .file_name()
         .ok_or_else(|| FileLabError::InvalidPath(path.to_path_buf()))?;
@@ -155,7 +182,12 @@ fn target_name(path: &Path, rules: &RenameRules, index: usize) -> Result<String,
         (filename, None)
     };
     let replaced = match &rules.replacement {
-        Some(rule) => base.replace(&rule.find, &rule.replace_with),
+        Some(rule) => match regex {
+            Some(regex) => regex
+                .replace_all(base, rule.replace_with.as_str())
+                .into_owned(),
+            None => base.replace(&rule.find, &rule.replace_with),
+        },
         None => base.to_owned(),
     };
     let converted = match rules.case {

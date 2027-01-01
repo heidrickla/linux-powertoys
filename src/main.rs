@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 mod awake;
 mod bridge;
+mod cleanup;
 mod clocks;
 mod color;
 mod common;

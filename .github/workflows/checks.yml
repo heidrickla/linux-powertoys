@@ -46,6 +46,8 @@ jobs:
           cargo clippy --workspace --locked --all-targets -- -D warnings
           PT_REQUIRE_OCR=1 cargo test --workspace --locked
           cargo build --locked
+      - name: Verify recoverable Trash in an isolated home
+        run: tools/verify-trash.sh
       - name: Test the app and clipboard on an isolated display
         run: tools/verify.sh target/debug/linux-powertoys --app-only
       - name: Install cargo-deny (verified release)

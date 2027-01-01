@@ -104,6 +104,13 @@ pub const TOOLS: &[Tool] = &[
         group: "",
     },
     Tool {
+        id: "cleanup",
+        name: "Cleanup review",
+        icon: "user-trash",
+        terms: "cleanup trash storage stale large old files",
+        group: "",
+    },
+    Tool {
         id: "disk",
         name: "Disk usage",
         icon: "drive-harddisk",
@@ -231,6 +238,7 @@ pub struct Main {
     _display_changes: Option<gio::SignalSubscription>,
     focus: Rc<crate::focus::Focus>,
     disk: std::cell::OnceCell<Rc<crate::disk::Disk>>,
+    cleanup: std::cell::OnceCell<Rc<crate::cleanup::Cleanup>>,
     locksmith: std::cell::OnceCell<Rc<crate::locksmith::Locksmith>>,
     files: std::cell::OnceCell<Rc<crate::files::Workshop>>,
     studio: std::cell::OnceCell<Rc<crate::studio::Studio>>,
@@ -359,6 +367,7 @@ impl Main {
             desk,
             focus,
             disk: Default::default(),
+            cleanup: Default::default(),
             locksmith: Default::default(),
             note,
             files: Default::default(),
@@ -434,6 +443,10 @@ impl Main {
                 "focus" => self.focus.page(),
                 "awake" => crate::awake::page(),
                 "disk" => self.disk.get_or_init(crate::disk::Disk::new).page(),
+                "cleanup" => self
+                    .cleanup
+                    .get_or_init(crate::cleanup::Cleanup::new)
+                    .page(),
                 "locksmith" => self
                     .locksmith
                     .get_or_init(crate::locksmith::Locksmith::new)

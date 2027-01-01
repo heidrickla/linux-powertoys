@@ -36,6 +36,7 @@ fn preview_composes_rules_in_order_and_keeps_extension() {
             find: "DRAFT".into(),
             replace_with: "Published café".into(),
         }),
+        regex: false,
         case: NameCase::Slug,
         numbering: Some(Numbering {
             start: 9,
@@ -409,4 +410,25 @@ fn cancellation_checks_the_shared_signal_before_work_and_between_chunks() {
     ));
     assert!(!out.exists());
     assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn regex_preview_supports_captures_and_rejects_invalid_patterns() {
+    let temp = fixture();
+    let file = sample(temp.path(), "IMG_123.jpg", b"fixture");
+    let mut rules = RenameRules {
+        replacement: Some(LiteralReplacement {
+            find: r"^IMG_(\d+)$".into(),
+            replace_with: "Photo-$1".into(),
+        }),
+        regex: true,
+        ..Default::default()
+    };
+    let plan = preview_rename(std::slice::from_ref(&file), &rules).unwrap();
+    assert_eq!(plan.entries()[0].target_name, "Photo-123.jpg");
+    rules.replacement.as_mut().unwrap().find = "[".into();
+    assert!(matches!(
+        preview_rename(&[file], &rules),
+        Err(FileLabError::InvalidRegex(_))
+    ));
 }
