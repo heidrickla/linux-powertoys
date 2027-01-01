@@ -83,6 +83,13 @@ pub const TOOLS: &[Tool] = &[
         group: "",
     },
     Tool {
+        id: "zoom",
+        name: "ZoomIt",
+        icon: "zoom-in",
+        terms: "presentation zoom magnify pan annotation draw screenshot",
+        group: "",
+    },
+    Tool {
         id: "color",
         name: "Color picker",
         icon: "color-select",
@@ -457,6 +464,7 @@ impl Main {
                 "time" => crate::clocks::page(&self.note),
                 "qr" => crate::qr::page(&self.note),
                 "ocr" => crate::ocr::page(&self.note),
+                "zoom" => crate::zoom::page(&self.note),
                 "color" => crate::color::page(&self.note),
                 "focus" => self.focus.page(),
                 "awake" => crate::awake::page(),

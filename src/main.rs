@@ -21,11 +21,13 @@ mod media;
 mod ocr;
 mod power_display;
 mod qr;
+mod screenshot;
 mod shelf;
 mod studio;
 mod theme;
 mod ui;
 mod workbench;
+mod zoom;
 
 use gtk::{gio, glib, prelude::*};
 use std::{cell::OnceCell, rc::Rc};

@@ -114,7 +114,7 @@ fn recognize(
 pub fn page(note: &Notice) -> BoxUi {
     let (p, _) = crate::common::page(
         "Text extractor",
-        "Read text from an image or a pasted screenshot with local OCR. Nothing is uploaded or copied automatically.",
+        "Read text from a chosen image, pasted screenshot or interactive desktop screenshot with local OCR. Nothing is uploaded or copied automatically.",
     );
     let group = section("Source image");
     let language = entry("Language codes, e.g. eng or eng+spa");
@@ -142,6 +142,7 @@ pub fn page(note: &Notice) -> BoxUi {
         note,
         "Choose image",
         "Paste screenshot",
+        true,
         glib::clone!(
             #[strong]
             job,

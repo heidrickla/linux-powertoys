@@ -42,6 +42,10 @@ fn read_file(path: &Path) -> Result<Vec<u8>, String> {
 async fn decode(input: Input) -> Response {
     let load = match input {
         Input::File(path) => Either::Left(path),
+        Input::Capture => match crate::screenshot::capture().await? {
+            Some(path) => Either::Left(path),
+            None => return Err("Screenshot cancelled.".into()),
+        },
         Input::Clipboard(c) => Either::Right(
             clipboard_bytes(
                 &c,
@@ -64,6 +68,7 @@ async fn decode(input: Input) -> Response {
     .map_err(|_| "Could not read this image.")?
 }
 enum Input {
+    Capture,
     File(PathBuf),
     Clipboard(gdk::Clipboard),
 }
@@ -72,6 +77,7 @@ pub fn controls(
     note: &Notice,
     open_caption: &str,
     paste_caption: &str,
+    capture: bool,
     ready: impl Fn(RgbaImage) + 'static,
 ) -> BoxUi {
     let busy = Rc::new(Cell::new(false));
@@ -110,6 +116,18 @@ pub fn controls(
         handle,
         move |b| handle(Input::Clipboard(b.clipboard()))
     ));
+    if capture {
+        let screenshot = action("Capture screen…", "camera-photo", "");
+        screenshot.set_tooltip_text(Some(
+            "Open the desktop screenshot dialog; area selection depends on the desktop.",
+        ));
+        screenshot.connect_clicked(glib::clone!(
+            #[strong]
+            handle,
+            move |_| handle(Input::Capture)
+        ));
+        controls.append(&screenshot);
+    }
     choose.connect_clicked(glib::clone!(
         #[strong]
         handle,

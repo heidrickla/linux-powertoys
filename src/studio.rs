@@ -284,6 +284,7 @@ impl Studio {
             note,
             "Open",
             "Paste",
+            false,
             glib::clone!(
                 #[weak]
                 studio,

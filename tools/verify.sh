@@ -125,7 +125,7 @@ focus_window() {
 }
 "$bin" desk >app.log 2>&1 & app=$!
 focus_window 'Linux PowerToys'
-for page in focus lights display awake text diff image color ocr qr files locksmith cleanup disk calc time keys desk; do
+for page in focus lights display awake text diff image zoom color ocr qr files locksmith cleanup disk calc time keys desk; do
   "$bin" "$page"
 done
 "$bin" guide
