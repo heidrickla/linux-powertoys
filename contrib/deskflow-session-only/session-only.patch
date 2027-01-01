@@ -1,0 +1,137 @@
+diff --git a/src/apps/deskflow-core/CoreArgParser.cpp b/src/apps/deskflow-core/CoreArgParser.cpp
+index 2959f2d..ff881d5 100644
+--- a/src/apps/deskflow-core/CoreArgParser.cpp
++++ b/src/apps/deskflow-core/CoreArgParser.cpp
+@@ -66,7 +66,7 @@ QString CoreArgParser::helpText() const
+ 
+ QString CoreArgParser::versionText() const
+ {
+-  const static auto vString = QStringLiteral("%1 v%2, protocol v%3.%4\n%5\n");
++  const static auto vString = QStringLiteral("%1 v%2, protocol v%3.%4; PT_SESSION_ONLY=2\n%5\n");
+   return vString.arg(
+       kCoreBinName, kDisplayVersion, QString::number(kProtocolMajorVersion), QString::number(kProtocolMinorVersion),
+       kCopyright
+diff --git a/src/lib/platform/CMakeLists.txt b/src/lib/platform/CMakeLists.txt
+index 59f869e..08235d0 100644
+--- a/src/lib/platform/CMakeLists.txt
++++ b/src/lib/platform/CMakeLists.txt
+@@ -193,15 +193,11 @@ if(UNIX)
+       target_compile_definitions(platform PRIVATE HAVE_XKB_KEYMAP_MOD_GET_MASK=1)
+     endif()
+     target_compile_definitions(platform PUBLIC WINAPI_LIBEI WINAPI_LIBPORTAL)
+-    if (HAVE_IC_RESTORE)
+-      target_compile_definitions(platform PUBLIC HAVE_LIBPORTAL_INPUTCAPTURE_RESTORE)
+-    endif()
+-    if (HAVE_LP_CLIPBOARD)
+-      target_compile_definitions(platform PUBLIC HAVE_LIBPORTAL_CLIPBOARD)
+-    endif()
+-    if (HAVE_LP_SHORTCUTS)
+-      target_compile_definitions(platform PUBLIC HAVE_LIBPORTAL_SHORTCUTS)
+-    endif()
++    # Session-only build: intentionally use non-persistent input capture and
++    # omit portal clipboard integration entirely.
++
++    # Keep shortcut handling inside the active input session; do not register
++    # additional desktop-global portal shortcuts.
+     target_include_directories(platform PUBLIC ${LIBEI_INCLUDE_DIRS} ${LIBPORTAL_INCLUDE_DIRS})
+     target_link_libraries(platform
+       PUBLIC
+diff --git a/src/lib/platform/EiComputer.cpp b/src/lib/platform/EiComputer.cpp
+index 80b1633..e44df38 100644
+--- a/src/lib/platform/EiComputer.cpp
++++ b/src/lib/platform/EiComputer.cpp
+@@ -997,18 +997,13 @@ void EiComputer::handleSystemEvent(const Event &)
+       //
+       // We must release the xdg-portal InputCapture in case it is still active
+       // so that the cursor is usable and not stuck on the deskflow server.
+-      LOG_WARN("disconnected from eis, will afterwards commence attempt to reconnect");
+-      if (m_isPrimary) {
+-        LOG_DEBUG("re-allocating portal input capture connection and releasing active captures");
+-        if (m_portalInputCapture) {
+-          if (m_portalInputCapture->isActive()) {
+-            m_portalInputCapture->release();
+-          }
+-          delete m_portalInputCapture;
+-          m_portalInputCapture = new PortalInputCapture(this, this->m_events);
+-        }
++      LOG_WARN("disconnected from eis, quitting session-only backend");
++      if (m_isPrimary && m_portalInputCapture && m_portalInputCapture->isActive()) {
++        m_portalInputCapture->release();
+       }
+-      this->handlePortalSessionClosed();
++      // Revocation is terminal. Reinitializing the event queue can discard Quit
++      // and unexpectedly re-request permissions.
++      m_events->addEvent(Event(EventTypes::Quit));
+       break;
+     case EI_EVENT_DEVICE_PAUSED:
+       LOG_DEBUG("device %s is paused", ei_device_get_name(device));
+diff --git a/src/lib/platform/PortalRemoteDesktop.cpp b/src/lib/platform/PortalRemoteDesktop.cpp
+index 3411e9f..baa756d 100644
+--- a/src/lib/platform/PortalRemoteDesktop.cpp
++++ b/src/lib/platform/PortalRemoteDesktop.cpp
+@@ -76,15 +76,16 @@ void PortalRemoteDesktop::reconnect(unsigned int timeout)
+ 
+ void PortalRemoteDesktop::handleSessionClosed(XdpSession *session)
+ {
+-  LOG_ERR("portal remote desktop session was closed, reconnecting");
++  LOG_ERR("portal remote desktop session was closed, exiting");
+   g_signal_handler_disconnect(session, m_sessionSignalId);
+   m_sessionSignalId = 0;
+-  m_events->addEvent(Event(EventTypes::EISessionClosed, m_computer->getEventTarget()));
++  // Do not reinitialize the EIS event buffer; doing so can discard the Quit event.
+ 
+   // gcc warning "Suspicious usage of 'sizeof(A*)'" can be ignored
+   g_clear_object(&m_session);
+ 
+-  reconnect(1000);
++  g_main_loop_quit(m_glibMainLoop);
++  m_events->addEvent(Event(EventTypes::Quit));
+ }
+ 
+ void PortalRemoteDesktop::handleSessionStarted(GObject *object, GAsyncResult *res)
+@@ -128,12 +129,6 @@ void PortalRemoteDesktop::handleSessionStarted(GObject *object, GAsyncResult *re
+   }
+ #endif
+ 
+-  free(m_sessionRestoreToken);
+-  m_sessionRestoreToken = xdp_session_get_restore_token(session);
+-  if (m_sessionRestoreToken) {
+-    Settings::setValue(Settings::Client::XdpRestoreToken, QString(m_sessionRestoreToken));
+-  }
+-
+   // ConnectToEIS requires version 2 of the xdg-desktop-portal (and the same
+   // version in the impl.portal), i.e. you'll need an updated compositor on
+   // top of everything...
+@@ -160,12 +155,8 @@ void PortalRemoteDesktop::handleInitSession(GObject *object, GAsyncResult *res)
+     LOG_ERR("failed to initialize remote desktop session: %s", error->message);
+     // This was the first attempt to connect to the RD portal - quit if that
+     // fails.
+-    if (m_sessionIteration == 0) {
+-      g_main_loop_quit(m_glibMainLoop);
+-      m_events->addEvent(Event(EventTypes::Quit));
+-    } else {
+-      this->reconnect(1000);
+-    }
++    g_main_loop_quit(m_glibMainLoop);
++    m_events->addEvent(Event(EventTypes::Quit));
+     return;
+   }
+ 
+@@ -198,15 +189,10 @@ void PortalRemoteDesktop::handleInitSession(GObject *object, GAsyncResult *res)
+ 
+ gboolean PortalRemoteDesktop::initSession()
+ {
+-  if (auto sessionToken = Settings::value(Settings::Client::XdpRestoreToken).toByteArray(); !sessionToken.isEmpty()) {
+-    free(m_sessionRestoreToken);
+-    m_sessionRestoreToken = strdup(sessionToken.data());
+-  }
+-
+-  LOG_DEBUG("setting up remote desktop session with restore token %s", m_sessionRestoreToken);
++  LOG_DEBUG("setting up non-persistent remote desktop session");
+   xdp_portal_create_remote_desktop_session_full(
+       m_portal, static_cast<XdpDeviceType>(XDP_DEVICE_POINTER | XDP_DEVICE_KEYBOARD), XDP_OUTPUT_NONE,
+-      XDP_REMOTE_DESKTOP_FLAG_NONE, XDP_CURSOR_MODE_HIDDEN, XDP_PERSIST_MODE_PERSISTENT, m_sessionRestoreToken,
++      XDP_REMOTE_DESKTOP_FLAG_NONE, XDP_CURSOR_MODE_HIDDEN, XDP_PERSIST_MODE_NONE, nullptr,
+       nullptr, // cancellable
+       [](GObject *obj, GAsyncResult *res, gpointer data) {
+         static_cast<PortalRemoteDesktop *>(data)->handleInitSession(obj, res);

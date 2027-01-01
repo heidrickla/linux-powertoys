@@ -7,7 +7,7 @@ use std::{
     collections::HashMap,
     fs::{self, OpenOptions},
     io::{Read, Seek, Write},
-    os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
+    os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     rc::Rc,
@@ -16,6 +16,7 @@ use std::{
 };
 
 const BACKEND: &str = "/usr/bin/deskflow-core";
+const WAYLAND_BACKEND: &str = "/usr/local/bin/deskflow-core-session-only";
 const OPENSSL: &str = "/usr/bin/openssl";
 const PREFIX: &str = "pt-mouse-";
 const LOGIN: &str = "org.freedesktop.login1";
@@ -25,12 +26,80 @@ const SESSION_LIMIT: Duration = Duration::from_secs(30 * 60);
 const POLL: Duration = Duration::from_millis(250);
 type Properties = HashMap<String, glib::Variant>;
 
-fn allowed_session(p: &Properties, uid: u32, display: &str) -> bool {
+#[derive(Debug, Clone)]
+enum Desktop {
+    X11(String),
+    Wayland(WaylandSocket),
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct WaylandSocket {
+    path: PathBuf,
+    device: u64,
+    inode: u64,
+}
+impl Desktop {
+    fn is_wayland(&self) -> bool {
+        matches!(self, Self::Wayland(_))
+    }
+    fn backend(&self) -> &'static str {
+        if self.is_wayland() {
+            WAYLAND_BACKEND
+        } else {
+            BACKEND
+        }
+    }
+}
+fn wayland_name(name: &str) -> bool {
+    name.strip_prefix("wayland-").is_some_and(|suffix| {
+        !suffix.is_empty() && suffix.len() <= 10 && suffix.bytes().all(|b| b.is_ascii_digit())
+    })
+}
+fn owned_socket(path: &Path, uid: u32) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_socket() && m.uid() == uid)
+}
+fn wayland_socket() -> Result<WaylandSocket, &'static str> {
+    let uid = rustix::process::geteuid().as_raw();
+    let runtime = PathBuf::from(format!("/run/user/{uid}"));
+    if std::env::var_os("XDG_RUNTIME_DIR").as_deref() != Some(runtime.as_os_str())
+        || !private_dir(&runtime)
+    {
+        return Err("A verified local Wayland runtime directory is required.");
+    }
+    let name = std::env::var("WAYLAND_DISPLAY").map_err(|_| "No local Wayland display.")?;
+    if !wayland_name(&name) {
+        return Err("Unrecognized local Wayland display.");
+    }
+    let path = runtime.join(name);
+    let meta = fs::symlink_metadata(&path)
+        .map_err(|_| "Could not verify the local Wayland display socket.")?;
+    if !meta.file_type().is_socket() || meta.uid() != uid {
+        return Err("Could not verify the local Wayland display socket.");
+    }
+    Ok(WaylandSocket {
+        path,
+        device: meta.dev(),
+        inode: meta.ino(),
+    })
+}
+fn allowed_session(p: &Properties, uid: u32, desktop: &Desktop) -> bool {
     let b = |k| p.get(k).and_then(|v| v.get::<bool>());
     let s = |k| p.get(k).and_then(|v| v.get::<String>());
     let user = p
         .get("User")
         .and_then(|v| v.get::<(u32, glib::variant::ObjectPath)>());
+    let valid_desktop = match desktop {
+        Desktop::X11(display) => {
+            s("Type").as_deref() == Some("x11")
+                && s("Display")
+                    .is_some_and(|d| !d.is_empty() && d == display.trim_end_matches(".0"))
+        }
+        Desktop::Wayland(_) => {
+            s("Type").as_deref() == Some("wayland")
+                && p.get("Seat")
+                    .and_then(|v| v.get::<(String, glib::variant::ObjectPath)>())
+                    .is_some_and(|seat| !seat.0.is_empty())
+        }
+    };
     user.is_some_and(|u| u.0 == uid)
         && b("Remote") == Some(false)
         && b("Active") == Some(true)
@@ -38,25 +107,85 @@ fn allowed_session(p: &Properties, uid: u32, display: &str) -> bool {
         && b("LockedHint") == Some(false)
         && s("State").as_deref() == Some("active")
         && s("Class").as_deref() == Some("user")
-        && s("Type").as_deref() == Some("x11")
-        && s("Display").is_some_and(|d| !d.is_empty() && d == display.trim_end_matches(".0"))
+        && valid_desktop
+}
+fn portal_capabilities(role: Role, version: u32, mask: u32) -> bool {
+    let min = match role {
+        Role::Controller => 1,
+        Role::Receiver => 2,
+    };
+    version >= min && (mask & 3) == 3
+}
+fn portal_ready(role: Role) -> bool {
+    let uid = rustix::process::geteuid().as_raw();
+    let path = PathBuf::from(format!("/run/user/{uid}/bus"));
+    if !owned_socket(&path, uid) {
+        return false;
+    }
+    let address = format!("unix:path={}", path.display());
+    let Ok(bus) = gio::DBusConnection::for_address_sync(
+        &address,
+        gio::DBusConnectionFlags::AUTHENTICATION_CLIENT
+            | gio::DBusConnectionFlags::MESSAGE_BUS_CONNECTION,
+        None,
+        gio::Cancellable::NONE,
+    ) else {
+        return false;
+    };
+    let (iface, property) = match role {
+        Role::Controller => (
+            "org.freedesktop.portal.InputCapture",
+            "SupportedCapabilities",
+        ),
+        Role::Receiver => (
+            "org.freedesktop.portal.RemoteDesktop",
+            "AvailableDeviceTypes",
+        ),
+    };
+    let query = |key| {
+        bus.call_sync(
+            Some("org.freedesktop.portal.Desktop"),
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            Some(&(iface, key).to_variant()),
+            None,
+            gio::DBusCallFlags::NONE,
+            1500,
+            gio::Cancellable::NONE,
+        )
+        .ok()
+        .and_then(|v| v.get::<(glib::Variant,)>())
+        .and_then(|v| v.0.get::<u32>())
+    };
+    query("version")
+        .zip(query(property))
+        .is_some_and(|(v, caps)| portal_capabilities(role, v, caps))
 }
 
 struct Guard {
     bus: gio::DBusConnection,
     path: glib::variant::ObjectPath,
-    display: String,
+    desktop: Desktop,
 }
 impl Guard {
-    fn open() -> Result<Self, &'static str> {
-        if std::env::var("XDG_SESSION_TYPE").as_deref() != Ok("x11")
-            || std::env::var_os("WAYLAND_DISPLAY").is_some()
-            || std::env::var_os("DISPLAY").is_none()
-        {
-            return Err(
-                "This backend is enabled only on a local X11 desktop. Wayland is pending a session-only portal backend.",
-            );
-        }
+    fn open(allow_wayland: bool) -> Result<Self, &'static str> {
+        let desktop = match std::env::var("XDG_SESSION_TYPE").as_deref() {
+            Ok("x11") if std::env::var_os("WAYLAND_DISPLAY").is_none() => {
+                Desktop::X11(std::env::var("DISPLAY").map_err(|_| "Unknown local display.")?)
+            }
+            Ok("wayland") if allow_wayland => Desktop::Wayland(wayland_socket()?),
+            Ok("wayland") => {
+                return Err(
+                    "Wayland requires explicit experimental opt-in and the session-only backend.",
+                );
+            }
+            _ => {
+                return Err(
+                    "A verified local X11 or explicitly enabled Wayland desktop is required.",
+                );
+            }
+        };
         let bus = gio::DBusConnection::for_address_sync(
             "unix:path=/run/dbus/system_bus_socket",
             gio::DBusConnectionFlags::AUTHENTICATION_CLIENT
@@ -91,14 +220,18 @@ impl Guard {
                     .and_then(|id| query("GetSession", &(id,).to_variant()))
             })
             .ok_or("No verified local login session.")?;
-        let display = std::env::var("DISPLAY").map_err(|_| "Unknown local display.")?;
-        let guard = Self { bus, path, display };
+        let guard = Self { bus, path, desktop };
         if !guard.allowed() {
             return Err("The local desktop must be active, unlocked and owned by you.");
         }
         Ok(guard)
     }
     fn allowed(&self) -> bool {
+        if let Desktop::Wayland(path) = &self.desktop
+            && wayland_socket().as_ref().ok() != Some(path)
+        {
+            return false;
+        }
         self.bus
             .call_sync(
                 Some(LOGIN),
@@ -114,7 +247,7 @@ impl Guard {
             .ok()
             .and_then(|v| v.get::<(Properties,)>())
             .is_some_and(|p| {
-                allowed_session(&p.0, rustix::process::geteuid().as_raw(), &self.display)
+                allowed_session(&p.0, rustix::process::geteuid().as_raw(), &self.desktop)
             })
     }
 }
@@ -189,6 +322,28 @@ fn isolated<'a>(command: &'a mut Command, dir: &Path) -> &'a mut Command {
     }
     command
 }
+fn desktop_command<'a>(command: &'a mut Command, dir: &Path, desktop: &Desktop) -> &'a mut Command {
+    isolated(command, dir);
+    match desktop {
+        Desktop::X11(_) => {
+            command.env("QT_QPA_PLATFORM", "xcb");
+        }
+        Desktop::Wayland(socket) => {
+            let uid = rustix::process::geteuid().as_raw();
+            command
+                .env_remove("DISPLAY")
+                .env_remove("XAUTHORITY")
+                .env("WAYLAND_DISPLAY", &socket.path)
+                .env("XDG_SESSION_TYPE", "wayland")
+                .env("QT_QPA_PLATFORM", "wayland")
+                .env(
+                    "DBUS_SESSION_BUS_ADDRESS",
+                    format!("unix:path=/run/user/{uid}/bus"),
+                );
+        }
+    }
+    command
+}
 fn bounded(command: &mut Command) -> Result<Vec<u8>, &'static str> {
     let mut out = tempfile::tempfile().map_err(|_| "Could not create temporary output.")?;
     let fd = out
@@ -228,28 +383,38 @@ fn bounded(command: &mut Command) -> Result<Vec<u8>, &'static str> {
     }
     Ok(bytes)
 }
-fn verified_version(bytes: &[u8]) -> bool {
+fn verified_version(bytes: &[u8], wayland: bool) -> bool {
     std::str::from_utf8(bytes)
         .ok()
         .and_then(|s| s.lines().next())
-        .is_some_and(|s| s == "deskflow-core v1.27.0, protocol v1.8")
+        .is_some_and(|s| {
+            if wayland {
+                s == "deskflow-core v1.27.0, protocol v1.8; PT_SESSION_ONLY=2"
+            } else {
+                s == "deskflow-core v1.27.0, protocol v1.8"
+            }
+        })
 }
 fn packaged_binary(path: &str) -> bool {
     fs::metadata(path).is_ok_and(|m| {
         m.is_file() && m.uid() == 0 && m.mode() & 0o022 == 0 && m.mode() & 0o111 != 0
     })
 }
-fn check_backend(dir: &Path) -> Result<(), &'static str> {
-    if !packaged_binary(BACKEND) {
-        return Err("A distribution-installed Deskflow backend is required.");
+fn check_backend(dir: &Path, desktop: &Desktop) -> Result<(), &'static str> {
+    if !packaged_binary(desktop.backend()) {
+        return Err(if desktop.is_wayland() {
+            "The reviewed session-only Wayland backend is required at /usr/local/bin/deskflow-core-session-only."
+        } else {
+            "A distribution-installed Deskflow backend is required."
+        });
     }
-    let mut command = Command::new(BACKEND);
+    let mut command = Command::new(desktop.backend());
     isolated(&mut command, dir)
         .env_remove("DISPLAY")
         .env_remove("XAUTHORITY")
         .env("QT_QPA_PLATFORM", "offscreen")
         .arg("--version");
-    if !verified_version(&bounded(&mut command)?) {
+    if !verified_version(&bounded(&mut command)?, desktop.is_wayland()) {
         return Err(
             "Install distribution Deskflow 1.27.0; other versions have not been validated.",
         );
@@ -260,18 +425,22 @@ pub struct Identity {
     dir: tempfile::TempDir,
     cookie: String,
     pub fingerprint: String,
+    pub wayland: bool,
 }
 impl Identity {
-    pub fn prepare() -> Result<Self, &'static str> {
-        let _ = Guard::open()?;
-        if !packaged_binary(BACKEND) || !packaged_binary(OPENSSL) {
+    pub fn prepare(allow_wayland: bool) -> Result<Self, &'static str> {
+        let guard = Guard::open(allow_wayland)?;
+        if !packaged_binary(OPENSSL) {
             return Err(
                 "Install the optional distribution Deskflow 1.27.0 and OpenSSL packages first.",
             );
         }
-        Self::generate(check_backend)
+        Self::generate(guard.desktop.is_wayland(), |dir| {
+            check_backend(dir, &guard.desktop)
+        })
     }
     fn generate(
+        wayland: bool,
         check: impl FnOnce(&Path) -> Result<(), &'static str>,
     ) -> Result<Self, &'static str> {
         let dir = tempfile::Builder::new()
@@ -341,6 +510,7 @@ impl Identity {
             dir,
             cookie,
             fingerprint,
+            wayland,
         })
     }
 }
@@ -369,6 +539,7 @@ impl Running {
             .arg(pair.peer_address.to_string())
             .arg(&pair.peer_fingerprint)
             .arg(&identity.cookie)
+            .arg(if identity.wayland { "wayland" } else { "x11" })
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -428,14 +599,20 @@ fn stop_child(child: &mut Child) {
     }
     let _ = child.wait();
 }
-fn supervise(dir: &Path, pair: &Pair) -> Result<(), &'static str> {
+fn supervise(dir: &Path, pair: &Pair, wayland: bool) -> Result<(), &'static str> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         let _ = std::io::stdin().read(&mut [0u8; 1]);
         let _ = tx.send(());
     });
-    let guard = Guard::open()?;
-    check_backend(dir)?;
+    let guard = Guard::open(wayland)?;
+    if guard.desktop.is_wayland() != wayland {
+        return Err("Desktop changed after pairing preparation.");
+    }
+    if wayland && !portal_ready(pair.role) {
+        return Err("The desktop does not advertise the required keyboard and pointer portal.");
+    }
+    check_backend(dir, &guard.desktop)?;
     private_file(&dir.join("settings.conf"), pair.settings(dir).as_bytes())
         .map_err(|_| "Could not create session settings.")?;
     private_file(&dir.join("layout.conf"), pair.layout().as_bytes())
@@ -453,9 +630,8 @@ fn supervise(dir: &Path, pair: &Pair) -> Result<(), &'static str> {
     if !guard.allowed() {
         return Err("Desktop is not active and unlocked.");
     }
-    let mut command = Command::new(BACKEND);
-    isolated(&mut command, dir)
-        .env("QT_QPA_PLATFORM", "xcb")
+    let mut command = Command::new(guard.desktop.backend());
+    desktop_command(&mut command, dir, &guard.desktop)
         .arg(pair.role.mode())
         .arg("--new-instance")
         .arg("--settings")
@@ -539,7 +715,7 @@ fn run_child(
     result
 }
 pub fn worker(args: &[std::ffi::OsString]) -> Result<(), &'static str> {
-    if args.len() != 11 {
+    if args.len() != 12 {
         return Err("Invalid session supervisor request.");
     }
     let dir = PathBuf::from(&args[2]);
@@ -569,7 +745,12 @@ pub fn worker(args: &[std::ffi::OsString]) -> Result<(), &'static str> {
         _ => return Err("Invalid edge."),
     };
     let pair = Pair::validate(role, edge, text(5), text(6), text(7), text(8), text(9))?;
-    let result = supervise(&dir, &pair);
+    let wayland = match text(11) {
+        "wayland" => true,
+        "x11" => false,
+        _ => return Err("Invalid desktop choice."),
+    };
+    let result = supervise(&dir, &pair, wayland);
     // Clean only the validated private, app-created temporary pairing directory.
     let _ = fs::remove_dir_all(&dir);
     result
@@ -600,9 +781,21 @@ mod tests {
     }
     #[test]
     fn desktop_guard_fails_closed() {
-        assert!(allowed_session(&properties(), 1234, ":42"));
-        assert!(!allowed_session(&properties(), 2222, ":42"));
-        assert!(!allowed_session(&properties(), 1234, ":43"));
+        assert!(allowed_session(
+            &properties(),
+            1234,
+            &Desktop::X11(":42".into())
+        ));
+        assert!(!allowed_session(
+            &properties(),
+            2222,
+            &Desktop::X11(":42".into())
+        ));
+        assert!(!allowed_session(
+            &properties(),
+            1234,
+            &Desktop::X11(":43".into())
+        ));
         for (k, value) in [
             ("LockedHint", true.to_variant()),
             ("Remote", true.to_variant()),
@@ -614,15 +807,18 @@ mod tests {
         ] {
             let mut p = properties();
             p.insert(k.into(), value);
-            assert!(!allowed_session(&p, 1234, ":42"), "{k}");
+            assert!(
+                !allowed_session(&p, 1234, &Desktop::X11(":42".into())),
+                "{k}"
+            );
         }
         let mut p = properties();
         p.remove("LockedHint");
-        assert!(!allowed_session(&p, 1234, ":42"));
+        assert!(!allowed_session(&p, 1234, &Desktop::X11(":42".into())));
     }
     #[test]
     fn temporary_identity_has_exact_public_fingerprint_and_private_storage() {
-        let identity = Identity::generate(|_| Ok(())).unwrap();
+        let identity = Identity::generate(false, |_| Ok(())).unwrap();
         let root = identity.dir.path().to_owned();
         assert!(session_dir(&root));
         assert!(private_regular(&root.join("session-cookie")));
@@ -664,9 +860,75 @@ mod tests {
         assert!(!Path::new(&format!("/proc/{pid}")).exists());
     }
     #[test]
+    fn wayland_requires_local_socket_and_both_portal_capabilities() {
+        assert!(wayland_name("wayland-0"));
+        for name in [
+            "../wayland-0",
+            "/tmp/wayland-0",
+            "wayland-",
+            "wayland-0/other",
+            "wayland-abc",
+        ] {
+            assert!(!wayland_name(name));
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wayland-0");
+        let _listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        let uid = rustix::process::geteuid().as_raw();
+        assert!(owned_socket(&path, uid));
+        assert!(!owned_socket(&path, uid.wrapping_add(1)));
+        assert!(!owned_socket(dir.path(), uid));
+        assert!(portal_capabilities(Role::Controller, 1, 3));
+        assert!(portal_capabilities(Role::Receiver, 2, 7));
+        assert!(!portal_capabilities(Role::Receiver, 1, 3));
+        assert!(!portal_capabilities(Role::Controller, 2, 1));
+        assert!(!portal_capabilities(Role::Receiver, 2, 2));
+        let mut p = properties();
+        p.insert("Type".into(), "wayland".to_variant());
+        let meta = fs::symlink_metadata(&path).unwrap();
+        let desktop = Desktop::Wayland(WaylandSocket {
+            path,
+            device: meta.dev(),
+            inode: meta.ino(),
+        });
+        assert!(!allowed_session(&p, 1234, &desktop));
+        p.insert(
+            "Seat".into(),
+            (
+                "seat0",
+                glib::variant::ObjectPath::try_from("/seat").unwrap(),
+            )
+                .to_variant(),
+        );
+        assert!(allowed_session(&p, 1234, &desktop));
+        p.insert("LockedHint".into(), true.to_variant());
+        assert!(!allowed_session(&p, 1234, &desktop));
+    }
+    #[test]
     fn exact_backend_version() {
-        assert!(verified_version(b"deskflow-core v1.27.0, protocol v1.8\n"));
-        assert!(!verified_version(b"deskflow-core v1.27.1, protocol v1.8\n"));
-        assert!(!verified_version(b"deskflow-core v1.26.0, protocol v1.8\n"));
+        assert!(verified_version(
+            b"deskflow-core v1.27.0, protocol v1.8\n",
+            false
+        ));
+        assert!(!verified_version(
+            b"deskflow-core v1.27.0, protocol v1.8\n",
+            true
+        ));
+        assert!(verified_version(
+            b"deskflow-core v1.27.0, protocol v1.8; PT_SESSION_ONLY=2\n",
+            true
+        ));
+        assert!(!verified_version(
+            b"deskflow-core v1.27.0, protocol v1.8; PT_SESSION_ONLY=2\n",
+            false
+        ));
+        assert!(!verified_version(
+            b"deskflow-core v1.27.1, protocol v1.8\n",
+            false
+        ));
+        assert!(!verified_version(
+            b"deskflow-core v1.26.0, protocol v1.8\n",
+            false
+        ));
     }
 }
