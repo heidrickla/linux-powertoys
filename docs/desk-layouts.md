@@ -19,3 +19,11 @@ Save as preset remembers the layout and app identities. Recall it after opening 
 | Ctrl+J | Open the file shelf from the main window. |
 | Ctrl+Z | Undo a move on the desk, a zone edit or a screenshot edit. |
 | Ctrl+, | Open the keyboard guide. |
+
+## Layout examples
+
+![The two-display layout editor with five zones, live assignments and an undo action](desk.png)
+
+![A single desktop split into three columns across two side-by-side inputs](span.png)
+
+![A custom layout with an upper pair of zones and three lower zones](editor.png)
