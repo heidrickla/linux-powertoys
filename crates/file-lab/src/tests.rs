@@ -13,7 +13,7 @@ use crate::rename::publish;
 use crate::*;
 
 fn fixture() -> TempDir {
-    tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap()
+    tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap()
 }
 
 fn sample(dir: &Path, name: &str, contents: &[u8]) -> PathBuf {

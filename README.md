@@ -53,6 +53,7 @@ See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the la
 | Cleanup review | Filter immediate files in a non-hidden home folder by minimum size and age. Individually check candidates, confirm, and use recoverable desktop Trash only. Changed files and unsafe selections are refused. |
 | Disk usage | Scan a selected local directory, compare allocated and logical sizes, and drill into large folders. Read-only and cancellable; links and nested mounts are skipped. |
 | ZoomIt | Magnify a selected image or interactive screenshot, pan with scrollbars, draw red ink, undo or clear annotations, and end the presentation. Static image only; no continuous screen capture. |
+| Mouse without Borders | Pair two local X11 computers with verified per-session certificate fingerprints and optional distribution Deskflow 1.27.0. Edge switching, local return shortcut and timed stop; Wayland disabled pending a session-only portal backend. |
 | Power Display | Inspect monitor topology and refresh rates. Change or restore brightness only when the GNOME compositor advertises an active backlight and verifies readback. External DDC/CI is not yet supported. |
 | Light Switch | Set GNOME light, dark or default appearance and opt into a daily schedule while the app is open. Stop and restore the prior preference without overriding a newer external change. |
 | Awake | Request temporary suspend prevention, optionally keeping the display awake. Stop the request or close the app to release it. |
@@ -82,6 +83,8 @@ cargo build --release --locked
 ```
 
 See [installation and upgrades](docs/install.md) for companion status, occupied shortcuts, upgrade and uninstall behavior.
+
+Mouse without Borders requires the separately installed distribution packages Deskflow 1.27.0 and OpenSSL on both X11 computers. Prepare a fresh identity on each, compare public fingerprints, enter private IPv4 addresses and distinct names, choose controller/receiver and start both. Keep the page open and visible; Stop, hiding the page, closing the app, timeout, lock or an unavailable login session ends the session. Clipboard transfer is disabled, but the backend may clear the receiving clipboard. This is not a background service. The tested Wayland backend requests persistent portal grants and clipboard access, so this build does not enable it. See [details](docs/mouse-sharing-design.md).
 
 Text extractor uses the optional distribution-provided Tesseract OCR package (for Debian/Ubuntu: `tesseract-ocr tesseract-ocr-eng`). Install additional language packs as needed. It processes images locally and accepts codes such as `eng+spa`. Capture screen opens the desktop screenshot portal (version 2 or newer); the desktop decides whether area selection is available. No screenshot is requested on startup.
 

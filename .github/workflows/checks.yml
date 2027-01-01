@@ -39,7 +39,7 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=3 -qq update
           sudo apt-get -o Acquire::Retries=3 -qq install --no-install-recommends -y \
-            libgtk-4-dev dbus-x11 xvfb xdotool xclip fonts-dejavu-core adwaita-icon-theme gsettings-desktop-schemas desktop-file-utils tesseract-ocr tesseract-ocr-eng
+            libgtk-4-dev dbus-x11 xvfb xdotool xclip fonts-dejavu-core adwaita-icon-theme gsettings-desktop-schemas desktop-file-utils tesseract-ocr tesseract-ocr-eng openssl
       - name: Format, lint, test and build
         run: |
           cargo fmt --all --check

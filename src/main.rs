@@ -18,6 +18,9 @@ mod layout;
 mod light_switch;
 mod locksmith;
 mod media;
+mod mouse_pair;
+mod mouse_session;
+mod mouse_share;
 mod ocr;
 mod power_display;
 mod qr;
@@ -35,6 +38,14 @@ use std::{cell::OnceCell, rc::Rc};
 fn main() -> glib::ExitCode {
     let args: Vec<_> = std::env::args_os().collect();
     match args.get(1).and_then(|a| a.to_str()) {
+        Some("--mouse-session-worker") => {
+            return if let Err(e) = mouse_session::worker(&args) {
+                eprintln!("Mouse sharing: {e}");
+                glib::ExitCode::FAILURE
+            } else {
+                glib::ExitCode::SUCCESS
+            };
+        }
         Some(action @ ("install" | "uninstall" | "doctor")) if args.len() == 2 => {
             if let Err(e) = install::run(action) {
                 eprintln!("Linux PowerToys: {e}");
