@@ -1,8 +1,73 @@
 # Linux PowerToys
 
-An independent native GTK desktop toolkit for GNOME (not affiliated with Microsoft PowerToys). Build a workspace across monitors, find a project from the keyboard, collect a handful of files and prepare screenshots or text for sharing.
+An independent native GTK desktop toolkit for GNOME (not affiliated with Microsoft PowerToys). Arrange windows, share keyboard and mouse, manage files, inspect disk usage, extract text, and simplify everyday desktop tasks.
 
-![The two-display layout editor with five zones, live assignments and an undo action](docs/desk.png)
+[Install](#install-for-your-account) · [Feature gallery](#feature-gallery) · [Quick start](#start-here) · [Tool reference](#tool-reference)
+
+## Feature gallery
+
+Screenshots from Linux PowerToys running in isolated desktops with sample files and data. Click any image to open it at full size.
+
+### Workspace and desktop
+
+| Desk layouts | Mouse without Borders |
+| --- | --- |
+| [![Two-display layout editor](docs/desk.png)](docs/desk.png) | [![Mouse without Borders pairing setup](docs/screenshots/mouse-without-borders.png)](docs/screenshots/mouse-without-borders.png) |
+| Arrange windows across displays. [More layout examples](docs/desk-layouts.md#layout-examples). | Prepare a peer session, choose an edge and verify both identities. [Pairing controls](docs/screenshots/mouse-pairing.png). |
+
+| Power Display | Light Switch |
+| --- | --- |
+| [![Power Display monitor information](docs/screenshots/power-display.png)](docs/screenshots/power-display.png) | [![Light Switch appearance and schedule](docs/screenshots/light-switch.png)](docs/screenshots/light-switch.png) |
+| Inspect display topology and supported brightness controls. | Switch appearance or schedule light and dark modes. |
+
+| Awake | Focus timer |
+| --- | --- |
+| [![Awake duration and display controls](docs/screenshots/awake.png)](docs/screenshots/awake.png) | [![Focus timer counting down](docs/screenshots/focus-timer.png)](docs/screenshots/focus-timer.png) |
+| Request a temporary wake session. | Set a work interval or break. |
+
+| PowerToys Run | Shortcut Guide |
+| --- | --- |
+| [![PowerToys Run unit conversion](docs/screenshots/powertoys-run.png)](docs/screenshots/powertoys-run.png) | [![Searchable shortcut guide](docs/screenshots/shortcut-guide.png)](docs/screenshots/shortcut-guide.png) |
+| Search, calculate, launch and preview clipboard tools. [JSON preview](docs/quick-format.png). | Find actual shortcut assignments and app bindings. |
+
+### Files and storage
+
+| PowerRename | File Locksmith |
+| --- | --- |
+| [![Batch rename before and after](docs/screenshots/power-rename.png)](docs/screenshots/power-rename.png) | [![Synthetic open file and held kernel lock](docs/screenshots/file-locksmith.png)](docs/screenshots/file-locksmith.png) |
+| Preview batch name changes before applying them. | Inspect open handles and visible kernel locks. |
+
+| Disk usage | Cleanup review |
+| --- | --- |
+| [![Folder sizes and visual bars](docs/screenshots/disk-usage.png)](docs/screenshots/disk-usage.png) | [![Old sample files awaiting review](docs/screenshots/cleanup-review.png)](docs/screenshots/cleanup-review.png) |
+| Find which folders are consuming storage. | Select candidates for recoverable Trash, not permanent deletion. |
+
+| File shelf | Calculator |
+| --- | --- |
+| [![Floating shelf of sample files](docs/screenshots/file-shelf.png)](docs/screenshots/file-shelf.png) | [![Unit conversion and transfer time](docs/screenshots/calculator.png)](docs/screenshots/calculator.png) |
+| Collect and drag a set of files together. | Calculate conversions and transfer times. |
+
+### Screenshots, text and sharing
+
+| Screenshot studio | ZoomIt |
+| --- | --- |
+| [![Screenshot with opaque redaction and color palette](docs/screenshots/screenshot-studio.png)](docs/screenshots/screenshot-studio.png) | [![Presentation image with red ink annotation](docs/screenshots/zoomit.png)](docs/screenshots/zoomit.png) |
+| Crop, redact, resize, frame and inspect colors. | Magnify and annotate a static image. |
+
+| Text extractor | Color picker |
+| --- | --- |
+| [![Local OCR extraction results](docs/screenshots/text-extractor.png)](docs/screenshots/text-extractor.png) | [![Foreground and background with contrast ratio](docs/screenshots/color-picker.png)](docs/screenshots/color-picker.png) |
+| Extract editable text from an image. | Sample colors and inspect contrast. |
+
+| Text workbench | Text compare |
+| --- | --- |
+| [![JSON before and after formatting](docs/screenshots/text-workbench.png)](docs/screenshots/text-workbench.png) | [![Configuration diff with additions and removals](docs/screenshots/text-compare.png)](docs/screenshots/text-compare.png) |
+| Clean links and transform text. | Inspect changes and copy a unified diff. |
+
+| QR transfer | Time translator |
+| --- | --- |
+| [![Generated QR code for an example URL](docs/screenshots/qr-transfer.png)](docs/screenshots/qr-transfer.png) | [![Timestamp conversions](docs/screenshots/time-translator.png)](docs/screenshots/time-translator.png) |
+| Generate or scan QR codes locally. | Convert timestamps, time zones and Unix epochs. |
 
 ## Start here
 
@@ -17,25 +82,19 @@ Open Linux PowerToys from Applications. Press `Ctrl+Alt+Space` anywhere to open 
 | `:format json` | Formats the clipboard for inspection. Ctrl+Enter copies the result. |
 | `shelf` | Opens a floating collection of files. |
 
-![PowerToys Run showing its JSON preview and Copy result button](docs/quick-format.png)
-
 ## Arrange the desktop
 
 Select a display, choose a layout and set the split and gap. Edit zones lets you split a zone into rows or columns, drag a divider or merge neighbors that share a full edge. Use up to nine zones per display. Use zones returns to the preview. Save layout updates the keyboard picker when the GNOME companion is active. Apply layout moves only the windows you assigned.
 
 For a wide screen using two inputs, choose Three across both. The center zone straddles the join. The columns share the usable height and divide the width equally, allowing for the gap and a pixel of rounding. Set Gap in px to 0 for an edge-to-edge layout. Save layout, focus a window and press `Super+Alt+Z` followed by 1, 2 or 3.
 
-![A single desktop split into three columns across two side-by-side inputs](docs/span.png)
-
 Desk layouts adapt to resolution changes and mirrored inputs. Save app presets and recall them after opening your apps; see [display changes and presets](docs/desk-layouts.md).
-
-![A custom layout with an upper pair of zones and three lower zones](docs/editor.png)
 
 Open the searchable Shortcut Guide inside Linux PowerToys or with `linux-powertoys guide`. The GNOME companion attempts `Super+Alt+K`; you can also assign your own shortcut to the guide command in GNOME Keyboard Settings. The guide reports actual companion bindings.
 
 See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the layout picker, pinning, undo, mouse highlighting, rectangle measurement and file shelf.
 
-## Other tools
+## Tool reference
 
 | Tool | Use |
 | --- | --- |
@@ -58,8 +117,6 @@ See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the la
 | Light Switch | Set GNOME light, dark or default appearance and opt into a daily schedule while the app is open. Stop and restore the prior preference without overriding a newer external change. |
 | Awake | Request temporary suspend prevention, optionally keeping the display awake. Stop the request or close the app to release it. |
 | Focus timer | Set 1 to 180 minutes. Keep the main window open or minimized. Optionally request suspend prevention and a notification. Pausing or ending the timer releases the request. |
-
-![A configuration comparison with additions, removals and a copyable patch](docs/compare.png)
 
 In GNOME Files, right-click a local selection and open Scripts to send items to the file shelf or workshop. The command line also accepts paths.
 
