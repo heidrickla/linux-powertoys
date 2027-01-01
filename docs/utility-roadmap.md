@@ -13,9 +13,9 @@ features must explain why rather than silently succeeding.
 | PowerRename (including the repeated Power Rename request) | File workshop copy/export previews, regex, in-place rename, journal and in-session undo | Preserve the existing copy mode; add regex and safe in-place renaming, conflict detection, before/after preview, transaction journal and validated undo; no overwrite of existing files. |
 | Awake | Focus timer and standalone Awake (session-scoped) | Standalone time-limited or manual wake session, optional display-idle inhibition, visible status, and release on stop or app close. No permanent system power policy changes. |
 | File Locksmith | Exact-object visible open-handle and kernel-lock scan | Inspect processes holding selected files or directory entries, state inaccessible scopes and distinguish open handles from advisory locks. Local read-only process information first, no killing processes or privilege escalation. |
-| Light Switch | App-local manual light/dark theme | Desktop appearance preferences, manual mode or a scheduled light/dark transition, with user-controlled activation and restoration. Handle missing desktop schemas gracefully. |
-| Power Display | Desk layout and display topology | Read display identity, mode, refresh, brightness support; user-driven brightness/control using supported compositor or monitor interfaces; capability checks, bounds, confirmed readback and revert for risky mode changes. |
-| Shortcut Guide | Keyboard shortcuts page | Searchable reference plus a desktop overlay opened by a configurable shortcut. Reflect actual configured bindings and separate application shortcuts from compositor shortcuts. |
+| Light Switch | App-local theme plus explicit GNOME appearance and in-app daily schedule | Desktop appearance preferences, manual mode or a scheduled light/dark transition, with user-controlled activation and restoration. Handle missing desktop schemas gracefully. |
+| Power Display | Desk layout, GDK topology and GNOME-advertised backlight with readback; DDC not verified | Read display identity, mode, refresh, brightness support; user-driven brightness/control using supported compositor or monitor interfaces; capability checks, bounds, confirmed readback and revert for risky mode changes. |
+| Shortcut Guide | Searchable guide page and standalone overlay; companion shortcut | Searchable reference plus a desktop overlay opened by a configurable shortcut. Reflect actual configured bindings and separate application shortcuts from compositor shortcuts. |
 | ZoomIt | Screenshot studio, mouse highlight, ruler | Compositor-supported screen zoom or captured-image presentation magnification, pan, drawing and annotation, clear/end shortcuts and optional timer. Visible local-only capture; no permanent changes to accessibility settings. |
 | Disk usage visualizer | File workshop duplicate search; standalone read-only scanner | Bounded cancellable scan of a user-selected directory, size breakdown and drill-down, symlink and mount boundaries, hard-link accounting, partial-result warnings. Show allocated and logical size separately. |
 | Cleanup utility | Duplicate detection plus explicit home-folder size/age review and desktop Trash | Preview large, duplicate and stale-file candidates; user selects exact items for recoverable Trash. Revalidate identity, report failures, never auto-delete user files or touch system/package-managed paths. |
@@ -34,6 +34,8 @@ features must explain why rather than silently succeeding.
    explicit per-peer authorization, revocation, disconnect on failure, and
    regression tests for consent and the keyboard escape path. Do not enable it
    automatically or inject input into a locked session.
+
+The GNOME 51 [DisplayConfig interface](https://github.com/GNOME/mutter/blob/51.0/data/dbus-interfaces/org.gnome.Mutter.DisplayConfig.xml) exposes backlight capability separately from logical monitor topology. An unavailable backlight does not establish external DDC/CI support; no hardware control is inferred from connector identity.
 
 A tool is complete only when functionality, regression tests, platform
 limitations, and user-facing documentation agree. A planned or unavailable

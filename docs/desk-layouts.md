@@ -15,6 +15,7 @@ Save as preset remembers the layout and app identities. Recall it after opening 
 | Super+Alt+U | Undo a window move or pin. |
 | Super+Alt+P | Highlight the mouse pointer across displays. |
 | Super+Alt+R | Drag a rectangle to measure logical pixels. Enter copies the size. Escape cancels. |
+| Super+Alt+K | Open the searchable Shortcut Guide when the companion successfully grabs this binding. Escape closes the guide. |
 | Ctrl+J | Open the file shelf from the main window. |
 | Ctrl+Z | Undo a move on the desk, a zone edit or a screenshot edit. |
 | Ctrl+, | Open the keyboard guide. |

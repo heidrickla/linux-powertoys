@@ -20,6 +20,13 @@ pub const TOOLS: &[Tool] = &[
         group: "Workspace",
     },
     Tool {
+        id: "display",
+        name: "Power Display",
+        icon: "video-display",
+        terms: "monitor brightness backlight refresh resolution topology",
+        group: "",
+    },
+    Tool {
         id: "run",
         name: "PowerToys Run",
         icon: "edit-find",
@@ -38,6 +45,13 @@ pub const TOOLS: &[Tool] = &[
         name: "Focus timer",
         icon: "alarm",
         terms: "pomodoro timer work break",
+        group: "",
+    },
+    Tool {
+        id: "lights",
+        name: "Light Switch",
+        icon: "weather-clear-night",
+        terms: "appearance theme dark light schedule",
         group: "",
     },
     Tool {
@@ -133,7 +147,7 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         id: "keys",
-        name: "Keyboard shortcuts",
+        name: "Shortcut Guide",
         icon: "input-keyboard",
         terms: "shortcut guide help settings companion key bindings",
         group: "Help",
@@ -161,6 +175,10 @@ impl App {
     pub fn open(self: &Rc<Self>, id: &str) {
         if id == "shelf" {
             crate::shelf::Shelf::show(self, vec![]);
+            return;
+        }
+        if id == "guide" {
+            crate::guide::show(&self.gtk);
             return;
         }
         if id == "run" {
@@ -219,7 +237,7 @@ impl App {
             }
             return glib::ExitCode::SUCCESS;
         }
-        if (!matches!(arg, "pointer" | "ruler") && !TOOLS.iter().any(|t| t.id == arg))
+        if (!matches!(arg, "pointer" | "ruler" | "guide") && !TOOLS.iter().any(|t| t.id == arg))
             || args.len() > 2
         {
             eprintln!("Choose a tool from linux-powertoys --help.");
@@ -442,6 +460,8 @@ impl Main {
                 "color" => crate::color::page(&self.note),
                 "focus" => self.focus.page(),
                 "awake" => crate::awake::page(),
+                "lights" => crate::light_switch::page(),
+                "display" => crate::power_display::page(),
                 "disk" => self.disk.get_or_init(crate::disk::Disk::new).page(),
                 "cleanup" => self
                     .cleanup
@@ -467,84 +487,6 @@ impl Main {
     }
 
     fn keys(&self) -> BoxUi {
-        let (p, _) = page(
-            "Keyboard shortcuts",
-            "A few ways to get around without leaving the keyboard.",
-        );
-        let launcher = crate::install::launcher_label();
-        for (title, rows) in [
-            (
-                "At the desktop",
-                vec![
-                    (
-                        "Open PowerToys Run",
-                        launcher.as_deref().unwrap_or("Unassigned"),
-                    ),
-                    ("Pick a zone for the focused window", "Super Alt Z"),
-                    ("Toggle always on top", "Super Alt T"),
-                    ("Undo a window change", "Super Alt U"),
-                    ("Find the pointer across displays", "Super Alt P"),
-                    ("Measure a rectangle, then Enter to copy", "Super Alt R"),
-                ],
-            ),
-            (
-                "In PowerToys Run",
-                vec![
-                    ("Show clipboard previews", ":"),
-                    ("Show installed apps", ">"),
-                    ("Show project folders", "/"),
-                    ("Copy the preview", "Ctrl Enter"),
-                ],
-            ),
-            (
-                "In the zone editor",
-                vec![
-                    ("Select a zone", "1–9"),
-                    ("Undo an edit", "Ctrl Z"),
-                    ("Use the edited zones", "Ctrl Enter"),
-                    ("Cancel", "Esc"),
-                ],
-            ),
-            (
-                "In the zone picker",
-                vec![
-                    ("Switch displays in separate layouts", "Tab"),
-                    ("Snap to a numbered zone", "1–9"),
-                    ("Cancel", "Esc"),
-                ],
-            ),
-            (
-                "In Linux PowerToys",
-                vec![
-                    ("Search tools, applications and projects", "Ctrl K"),
-                    ("Undo a move or a screenshot edit", "Ctrl Z"),
-                    ("Collect files on a shelf", "Ctrl J"),
-                    ("Show these shortcuts", "Ctrl ,"),
-                    ("Close the current window", "Ctrl W"),
-                ],
-            ),
-        ] {
-            let block = section(title);
-            for (name, keys) in rows {
-                let line = row(6);
-                line.append(&label(name, ""));
-                line.append(&spacer());
-                for k in keys.split_whitespace() {
-                    line.append(&key(k));
-                }
-                block.append(&line);
-            }
-            if title == "At the desktop" {
-                block.append(&body("Window, pointer and ruler shortcuts use the GNOME companion. Change the launcher key in Settings under Keyboard, then Custom Shortcuts."));
-            }
-            p.append(&block);
-        }
-        p.append(&body(&format!(
-            "Linux PowerToys {}    ·    Settings in ~/.config/linux-powertoys",
-            env!("CARGO_PKG_VERSION")
-        )));
-        let container = col(0);
-        container.append(&scroll(&p));
-        container
+        crate::guide::page()
     }
 }

@@ -28,6 +28,12 @@ export async function testLogin({check, processes, chord, focus, launch, capture
     await until(() => !app.g_name_owner, 'application bus name released');
     check('result survives launcher exit', await read() === '312.5 MB/s');
 
+    await chord(125, 56, 37); // Super Alt K
+    await focus('Shortcut Guide');
+    check('global Shortcut Guide opens', true);
+    await chord(1);
+    await until(() => !global.get_window_actors().some(a => a.meta_window.get_title() === 'Shortcut Guide'), 'guide closes');
+
     launch('keys');
     const main = await focus('Linux PowerToys');
     const hit = (x, y) => clickAt(main, x, y);

@@ -94,7 +94,7 @@ export default class DeskTest extends Extension {
                 groups.some(g => g.get_monitors().length === 2) && left.connector === 'Meta-0' &&
                 right.connector === 'Meta-2' && right.primary);
         }
-        check('five accelerator grabs', status().shortcuts.length === 5);
+        check('six accelerator grabs including Shortcut Guide', status().shortcuts.length === 6 && status().shortcuts.includes('<Super><Alt>k'));
         const fixture = (name, title) => {
             const p = Gio.Subprocess.new(['gjs', '-m', GLib.getenv('PT_FIXTURE'), name, title],
                 Gio.SubprocessFlags.NONE);

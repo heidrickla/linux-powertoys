@@ -88,6 +88,10 @@ export default class PowerToys extends Extension {
         this._bind('<Super><Alt>p', () => this._beacon.show());
         this._bind('<Super><Alt>t', () => this._pin(global.display.focus_window));
         this._bind('<Super><Alt>u', () => this._undo());
+        this._bind('<Super><Alt>k', () => {
+            const app = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'linux-powertoys']);
+            Gio.Subprocess.new([app, 'guide'], Gio.SubprocessFlags.NONE);
+        });
         this._pressed = global.display.connect('accelerator-activated', (_d, n) => {
             try {
                 this._keys.get(n)?.run();
