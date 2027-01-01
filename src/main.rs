@@ -1,10 +1,12 @@
 #![forbid(unsafe_code)]
+mod awake;
 mod bridge;
 mod clocks;
 mod color;
 mod common;
 mod compare;
 mod desk;
+mod disk;
 mod files;
 mod focus;
 mod install;

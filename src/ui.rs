@@ -37,7 +37,14 @@ pub const TOOLS: &[Tool] = &[
         id: "focus",
         name: "Focus timer",
         icon: "alarm",
-        terms: "awake caffeine prevent idle pomodoro display",
+        terms: "pomodoro timer work break",
+        group: "",
+    },
+    Tool {
+        id: "awake",
+        name: "Awake",
+        icon: "display-brightness",
+        terms: "power caffeine suspend idle display sleep keep awake",
         group: "",
     },
     Tool {
@@ -79,8 +86,15 @@ pub const TOOLS: &[Tool] = &[
         id: "files",
         name: "File workshop",
         icon: "folder-projects",
-        terms: "rename batch checksum sha256 hash duplicates copies",
+        terms: "powerrename power rename batch checksum sha256 hash duplicates copies",
         group: "Utilities",
+    },
+    Tool {
+        id: "disk",
+        name: "Disk usage",
+        icon: "drive-harddisk",
+        terms: "storage disk usage visualizer space largest directories cleanup",
+        group: "",
     },
     Tool {
         id: "calc",
@@ -100,7 +114,7 @@ pub const TOOLS: &[Tool] = &[
         id: "keys",
         name: "Keyboard shortcuts",
         icon: "input-keyboard",
-        terms: "help settings companion key bindings",
+        terms: "shortcut guide help settings companion key bindings",
         group: "Help",
     },
 ];
@@ -202,6 +216,7 @@ pub struct Main {
     desk: Rc<Desk>,
     _display_changes: Option<gio::SignalSubscription>,
     focus: Rc<crate::focus::Focus>,
+    disk: std::cell::OnceCell<Rc<crate::disk::Disk>>,
     files: std::cell::OnceCell<Rc<crate::files::Workshop>>,
     studio: std::cell::OnceCell<Rc<crate::studio::Studio>>,
     note: Notice,
@@ -328,6 +343,7 @@ impl Main {
                 .map(|bus| desk.watch_displays(&bus)),
             desk,
             focus,
+            disk: Default::default(),
             note,
             files: Default::default(),
             studio: Default::default(),
@@ -399,6 +415,8 @@ impl Main {
                 "qr" => crate::qr::page(&self.note),
                 "color" => crate::color::page(&self.note),
                 "focus" => self.focus.page(),
+                "awake" => crate::awake::page(),
+                "disk" => self.disk.get_or_init(crate::disk::Disk::new).page(),
                 "files" => self
                     .files
                     .get_or_init(|| crate::files::Workshop::new(&self.note))

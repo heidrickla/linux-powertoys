@@ -10,6 +10,7 @@ mod filesystem;
 mod rename;
 #[cfg(test)]
 mod tests;
+mod usage;
 
 use std::fmt;
 use std::io;
@@ -24,6 +25,7 @@ pub use rename::{
     ExportReport, LiteralReplacement, NameCase, Numbering, RenameEntry, RenamePlan, RenameRules,
     export_copies, preview_rename,
 };
+pub use usage::{UsageReport, UsageRow, scan_usage};
 
 /// A one-way, shareable cancellation signal for blocking work on a background thread.
 #[derive(Clone, Debug, Default)]
