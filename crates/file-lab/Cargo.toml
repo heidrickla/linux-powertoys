@@ -1,0 +1,11 @@
+[package]
+name = "file-lab"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+
+[dependencies]
+rustix = { version = "1.1.7", features = ["fs"] }
+sha2 = "0.11.3"
+tempfile = "3.27"

@@ -1,0 +1,27 @@
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = [
+    "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-3-Clause",
+    "MIT", "Unicode-3.0", "Zlib",
+]
+confidence-threshold = 0.9
+exceptions = [
+    { name = "rqrr", version = "=0.11.0", allow = ["ISC"] },
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

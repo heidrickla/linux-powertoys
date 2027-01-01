@@ -1,0 +1,7 @@
+{
+  "uuid": "linux-powertoys@heidrickla",
+  "name": "Linux PowerToys",
+  "description": "Snap windows into numbered zones, pin a window and undo changes on the current desktop.",
+  "shell-version": ["51"],
+  "version": 3
+}

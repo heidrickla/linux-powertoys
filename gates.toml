@@ -1,0 +1,28 @@
+# Local landing checks reproduce the desktop CI job's source checks.
+# All six gates run for every change; deny retains the repository's prior local
+# advisory/bans/licenses/sources check as well.
+# Provide the native prerequisites listed in .github/workflows/checks.yml.
+
+[[gate]]
+name = "fmt"
+command = ["cargo", "fmt", "--all", "--check"]
+
+[[gate]]
+name = "clippy"
+command = ["cargo", "clippy", "--workspace", "--locked", "--all-targets", "--", "-D", "warnings"]
+
+[[gate]]
+name = "tests"
+command = ["cargo", "test", "--workspace", "--locked"]
+
+[[gate]]
+name = "build"
+command = ["cargo", "build", "--locked"]
+
+[[gate]]
+name = "verify-app"
+command = ["bash", "-c", "tools/verify.sh \"${CARGO_TARGET_DIR:-target}/debug/linux-powertoys\" --app-only"]
+
+[[gate]]
+name = "deny"
+command = ["cargo", "deny", "check"]

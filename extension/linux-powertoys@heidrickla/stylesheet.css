@@ -1,0 +1,32 @@
+.pt-measure { background-color: rgba(10, 17, 29, 0.08); }
+.pt-ruler-box { border: 2px solid #76e1d4; background-color: rgba(17, 184, 184, 0.16); }
+.pt-beacon {
+  border: 4px solid #76e1d4;
+  border-radius: 48px;
+  background-color: rgba(21, 41, 69, 0.40);
+  box-shadow: 0 0 0 4px rgba(5, 15, 24, 0.90);
+}
+.pt-fill {
+  background-color: rgba(10, 17, 29, 0.48);
+}
+.pt-zone {
+  background-color: rgba(19, 61, 78, 0.52);
+  border: 2px solid rgba(128, 222, 238, 0.90);
+  border-radius: 14px;
+  color: #f3ffff;
+  font-size: 42px;
+  font-weight: bold;
+  text-align: center;
+}
+.pt-zone:hover, .pt-selected {
+  background-color: rgba(39, 166, 184, 0.72);
+  border-color: white;
+}
+.pt-guide {
+  padding: 11px 18px;
+  border-radius: 18px;
+  background-color: #101828;
+  color: #efffff;
+  font-size: 15px;
+  font-weight: 600;
+}

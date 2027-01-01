@@ -1,0 +1,6 @@
+{
+  "uuid": "desk-test@local",
+  "name": "Linux PowerToys test driver",
+  "description": "Runs only in the isolated Wayland test desktop.",
+  "shell-version": ["51"]
+}

@@ -1,0 +1,11 @@
+/target/
+**/target/
+.claude/
+.codex/
+.codex-attachments/
+AGENTS.md
+CLAUDE.md
+CONTRIBUTING.md
+.cursorrules
+*.log
+*.swp

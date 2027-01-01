@@ -1,0 +1,78 @@
+# Linux PowerToys
+
+An independent native GTK desktop toolkit for GNOME (not affiliated with Microsoft PowerToys). Build a workspace across monitors, find a project from the keyboard, collect a handful of files and prepare screenshots or text for sharing.
+
+![The two-display layout editor with five zones, live assignments and an undo action](docs/desk.png)
+
+## Start here
+
+Open Linux PowerToys from Applications. Press `Ctrl+Alt+Space` anywhere to open PowerToys Run. If another app owns that shortcut, the installer tries `Super+Alt+Space`. Use `Ctrl+,` to see the assigned shortcut and `Ctrl+K` to open Run inside the app. Use the arrow keys and Enter to choose a result. Escape closes the launcher.
+
+| Try this in Run | What happens |
+| --- | --- |
+| `2.5 Gbps to MB/s` | Shows 312.5 MB/s. Enter copies it. |
+| `>files` | Finds installed apps by name. |
+| `/project` | Looks for matching project folders directly under `~/PersonalProjects` (create it if you use this feature). |
+| `:clean` | Previews a clipboard link without common tracking tags. |
+| `:format json` | Formats the clipboard for inspection. Ctrl+Enter copies the result. |
+| `shelf` | Opens a floating collection of files. |
+
+![PowerToys Run showing its JSON preview and Copy result button](docs/quick-format.png)
+
+## Arrange the desktop
+
+Select a display, choose a layout and set the split and gap. Edit zones lets you split a zone into rows or columns, drag a divider or merge neighbors that share a full edge. Use up to nine zones per display. Use zones returns to the preview. Save layout updates the keyboard picker when the GNOME companion is active. Apply layout moves only the windows you assigned.
+
+For a wide screen using two inputs, choose Three across both. The center zone straddles the join. The columns share the usable height and divide the width equally, allowing for the gap and a pixel of rounding. Set Gap in px to 0 for an edge-to-edge layout. Save layout, focus a window and press `Super+Alt+Z` followed by 1, 2 or 3.
+
+![A single desktop split into three columns across two side-by-side inputs](docs/span.png)
+
+Desk layouts adapt to resolution changes and mirrored inputs. Save app presets and recall them after opening your apps; see [display changes and presets](docs/desk-layouts.md).
+
+![A custom layout with an upper pair of zones and three lower zones](docs/editor.png)
+
+See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the layout picker, pinning, undo, mouse highlighting, rectangle measurement and file shelf.
+
+## Other tools
+
+| Tool | Use |
+| --- | --- |
+| File shelf | Drop up to 100 items from different folders, then drag them out as a set or copy their paths. The shelf holds references until closed. |
+| File workshop | Preview names, replacements, case changes and numbering. Export copies to a new folder. Find duplicates with SHA-256 followed by a byte comparison. |
+| Screenshot studio | Paste, open or drop a PNG, JPEG or static WebP. Crop, cover details with opaque black, resize, frame and copy a flattened image or save a new PNG. Select a palette swatch to copy its hex code. |
+| Color picker | Sample a pixel through the desktop portal, enter hex values and check foreground and background contrast. |
+| QR transfer | Turn up to 1,024 bytes of text into a QR image or read a code from an image. Inspect the text before opening any link. |
+| Text workbench | Strip tracking parameters, unwrap redirects, change case, format JSON, sort lines or remove duplicates. Use result chains operations. |
+| Text compare | Paste two versions, inspect additions and deletions and copy a unified patch with optional context. |
+| Calculator | Evaluate expressions, convert units and estimate transfer duration at a chosen percentage of link speed. |
+| Time translator | Convert log timestamps and Unix times to local time, UTC and an IANA zone. Supply an offset when a clock time occurs twice. |
+| Focus timer | Set 1 to 180 minutes. Keep the main window open or minimized. Optionally request suspend prevention and a notification. Pausing or ending the timer releases the request. |
+
+![A configuration comparison with additions, removals and a copyable patch](docs/compare.png)
+
+In GNOME Files, right-click a local selection and open Scripts to send items to the file shelf or workshop. The command line also accepts paths.
+
+```sh
+linux-powertoys shelf ~/Pictures/screenshot.png ~/Documents/notes.txt
+linux-powertoys files ./*.pdf
+linux-powertoys --help
+```
+
+Clipboard tools read on request. The app keeps no clipboard history. The desk stores preferences and app IDs under `~/.config/linux-powertoys/`. Window titles stay in memory. Images are limited to 32 MiB, 8,192 pixels per edge and 16,777,216 pixels in total. Text transformations accept 1 MiB of UTF-8. Comparison accepts 256 KiB and 5,000 lines per side.
+
+## Install for your account
+
+Use a GNOME desktop with GTK 4.12 or later. The window controls use a GNOME Shell 51 companion. Run the installer as your desktop user. With a compiled binary, start at the install command. To build from source use Rust 1.98 or later, pkg-config, a linker and GTK development files. On Ubuntu the development packages are `build-essential pkg-config libgtk-4-dev`.
+
+```sh
+cargo build --release --locked
+./target/release/linux-powertoys install
+~/.local/bin/linux-powertoys doctor
+~/.local/bin/linux-powertoys
+```
+
+See [installation and upgrades](docs/install.md) for companion status, occupied shortcuts, upgrade and uninstall behavior.
+
+## Development
+
+See the [development guide](docs/development.md) for builds, tests and the isolated GNOME verification suite. The QR decoder includes [quirc code under the ISC license](notices/rqrr-quirc-ISC.txt).
