@@ -1,7 +1,7 @@
 use crate::{common::*, latest::Latest};
 use file_lab::{
     CancellationToken, DuplicateOptions, DuplicateReport, LiteralReplacement, NameCase, Numbering,
-    RenamePlan, RenameRules,
+    RenamePlan, RenameReceipt, RenameRules,
 };
 use gtk::{gio, glib, prelude::*};
 use std::{
@@ -58,6 +58,7 @@ struct Fields {
     number: gtk::CheckButton,
     first: gtk::SpinButton,
     preserve: gtk::CheckButton,
+    regex: gtk::CheckButton,
 }
 impl Fields {
     fn rules(&self) -> RenameRules {
@@ -75,6 +76,7 @@ impl Fields {
                 ..Default::default()
             }),
             preserve_extension: self.preserve.is_active(),
+            regex: self.regex.is_active(),
             replacement: (!self.find.text().is_empty()).then(|| LiteralReplacement {
                 find: self.find.text().to_string(),
                 replace_with: self.replacement.text().to_string(),
@@ -101,6 +103,9 @@ pub struct Workshop {
     job: RefCell<Option<CancellationToken>>,
     destination: gtk::Entry,
     export: gtk::Button,
+    in_place: gtk::Button,
+    undo_rename: gtk::Button,
+    receipts: RefCell<Vec<RenameReceipt>>,
     open: gtk::Button,
     previous: RefCell<Option<PathBuf>>,
     compare: gtk::Button,
@@ -119,7 +124,7 @@ impl Workshop {
     pub fn new(note: &Notice) -> Rc<Self> {
         let (page, head) = page(
             "File workshop",
-            "Drop local files here. Preview new names or compare their contents. Originals stay in place.",
+            "Preview new names or compare file contents. Export copies, or explicitly rename originals with a recovery journal.",
         );
         let selector = row(5);
         let clear = button("Clear", "quiet");
@@ -134,7 +139,7 @@ impl Workshop {
         let toggle = row(3);
         toggle.add_css_class("tabs");
         toggle.set_halign(gtk::Align::Start);
-        let rename = gtk::ToggleButton::with_label("Rename copies");
+        let rename = gtk::ToggleButton::with_label("PowerRename");
         let duplicates = gtk::ToggleButton::with_label("Compare & hash");
         duplicates.set_group(Some(&rename));
         rename.set_active(true);
@@ -177,7 +182,10 @@ impl Workshop {
         first.set_sensitive(false);
         first.set_numeric(true);
         first.update_property(&[gtk::accessible::Property::Label("First number")]);
+        let regex = gtk::CheckButton::with_label("Regular expression");
+        regex.set_tooltip_text(Some("Use Rust regex syntax and $1 for captured groups."));
         b.append(&case);
+        b.append(&regex);
         b.append(&preserve);
         b.append(&spacer());
         b.append(&number);
@@ -192,6 +200,7 @@ impl Workshop {
             number,
             first,
             preserve,
+            regex,
         };
         tab.add_named(&form, Some("rename"));
         let analysis = section("Exact duplicates");
@@ -236,6 +245,13 @@ impl Workshop {
         output.append(&open);
         output.append(&export);
         page.append(&output);
+        let original_actions = row(9);
+        let in_place = button("Rename originals…", "");
+        let undo_rename = button("Undo last rename…", "");
+        original_actions.append(&spacer());
+        original_actions.append(&in_place);
+        original_actions.append(&undo_rename);
+        page.append(&original_actions);
         let state = Rc::new(Self {
             page: wrapped(&page),
             note: note.clone(),
@@ -248,6 +264,9 @@ impl Workshop {
             count,
             activity,
             export,
+            in_place,
+            undo_rename,
+            receipts: Default::default(),
             open,
             compare,
             copy,
@@ -265,9 +284,12 @@ impl Workshop {
             state,
             #[weak]
             output,
+            #[weak]
+            original_actions,
             move |b| {
                 let mode = if b.is_active() { "rename" } else { "hash" };
                 output.set_visible(b.is_active());
+                original_actions.set_visible(b.is_active());
                 state.tab.set_visible_child_name(mode);
                 state.refresh();
             }
@@ -291,6 +313,11 @@ impl Workshop {
             ));
         }
         state.fields.case.connect_selected_notify(glib::clone!(
+            #[weak]
+            state,
+            move |_| state.refresh()
+        ));
+        state.fields.regex.connect_toggled(glib::clone!(
             #[weak]
             state,
             move |_| state.refresh()
@@ -345,6 +372,16 @@ impl Workshop {
             state,
             move |_| state.export()
         ));
+        state.in_place.connect_clicked(glib::clone!(
+            #[weak]
+            state,
+            move |_| state.confirm_originals()
+        ));
+        state.undo_rename.connect_clicked(glib::clone!(
+            #[weak]
+            state,
+            move |_| state.confirm_undo()
+        ));
         state.open.connect_clicked(glib::clone!(
             #[weak]
             state,
@@ -398,6 +435,10 @@ impl Workshop {
         toggle_style(&self.destination, "invalid", !valid);
         self.export
             .set_sensitive(idle && valid && self.ready.borrow().is_some());
+        self.in_place
+            .set_sensitive(idle && self.ready.borrow().is_some());
+        self.undo_rename
+            .set_sensitive(idle && !self.receipts.borrow().is_empty());
         self.compare
             .set_sensitive(idle && !self.selected.borrow().is_empty());
         self.copy
@@ -608,6 +649,120 @@ impl Workshop {
                 state.buttons();
             }
         });
+    }
+    fn confirm_originals(self: &Rc<Self>) {
+        let Some(plan) = self.ready.borrow().clone() else {
+            return;
+        };
+        let alert = gtk::AlertDialog::builder()
+            .message("Rename original files in place?")
+            .detail("Only the previewed names will be changed, in one directory. Existing names are never overwritten. A private recovery journal is written first; the batch can stop partway if a file changes or an error occurs.")
+            .buttons(["Cancel", "Rename originals"])
+            .cancel_button(0).default_button(0).build();
+        let owner = self.page.root().and_downcast::<gtk::Window>();
+        alert.choose(owner.as_ref(), gio::Cancellable::NONE, glib::clone!(
+            #[weak(rename_to=state)] self,
+            move |answer| {
+                if answer != Ok(1) { return; }
+                if state.job.borrow().is_some() || state.ready.borrow().as_ref().is_none_or(|p| !Arc::ptr_eq(p,&plan)) {
+                    state.note.show("Selection changed. Review the new preview.");
+                    return;
+                }
+                let token = state.start("Renaming originals…");
+                let weak = Rc::downgrade(&state);
+                let journal_dir = config("rename-journals");
+                let hold = gio::Application::default().map(|app| app.hold());
+                glib::spawn_future_local(async move {
+                    let result = gio::spawn_blocking(move || file_lab::rename_in_place(&plan,&journal_dir,&token)).await;
+                    let _hold = hold;
+                    if let Some(state) = weak.upgrade() {
+                        state.job.take();
+                        match result {
+                            Ok(Ok(out)) => {
+                                let count = out.receipt.count();
+                                let journal = out.receipt.journal_path().display().to_string();
+                                if count > 0 { state.receipts.borrow_mut().push(out.receipt); }
+                                state.selected.borrow_mut().clear();
+                                state.hashes.take();
+                                state.refresh();
+                                let status = format!("{count} verified renames. Journal: {journal}");
+                                if let Some(issue) = out.issue { state.message(&format!("{status}. {issue}"),true); }
+                                else { state.message(&status,false); }
+                            }
+                            Ok(Err(e)) => state.message(&e.to_string(),true),
+                            Err(_) => state.message("Rename worker failed. Inspect the recovery journal before retrying.",true),
+                        }
+                        state.buttons();
+                    }
+                });
+            }
+        ));
+    }
+    fn confirm_undo(self: &Rc<Self>) {
+        if self.receipts.borrow().is_empty() {
+            return;
+        }
+        let alert = gtk::AlertDialog::builder()
+            .message("Undo the last original-file rename?")
+            .detail("Only verified moved files are restored. Changed files or occupied original names stop undo without overwriting anything.")
+            .buttons(["Cancel","Undo rename"]).cancel_button(0).default_button(0).build();
+        let owner = self.page.root().and_downcast::<gtk::Window>();
+        alert.choose(
+            owner.as_ref(),
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[weak(rename_to=state)]
+                self,
+                move |answer| {
+                    if answer != Ok(1) || state.job.borrow().is_some() {
+                        return;
+                    }
+                    let Some(receipt) = state.receipts.borrow_mut().pop() else {
+                        return;
+                    };
+                    let count = receipt.count();
+                    let token = state.start("Undoing rename…");
+                    let weak = Rc::downgrade(&state);
+                    let hold = gio::Application::default().map(|app| app.hold());
+                    glib::spawn_future_local(async move {
+                        let result =
+                            gio::spawn_blocking(move || file_lab::undo_rename(receipt, &token))
+                                .await;
+                        let _hold = hold;
+                        if let Some(state) = weak.upgrade() {
+                            state.job.take();
+                            state.selected.borrow_mut().clear();
+                            state.hashes.take();
+                            state.refresh();
+                            match result {
+                                Ok(out) => {
+                                    out.refresh_older(&mut state.receipts.borrow_mut());
+                                    let left = out.receipt.count();
+                                    let journal = out.receipt.journal_path().display().to_string();
+                                    if left > 0 {
+                                        state.receipts.borrow_mut().push(out.receipt);
+                                    }
+                                    let status = format!(
+                                        "{} verified renames restored. Journal: {journal}",
+                                        count - left
+                                    );
+                                    if let Some(issue) = out.issue {
+                                        state.message(&format!("{status}. {issue}"), true);
+                                    } else {
+                                        state.message(&status, false);
+                                    }
+                                }
+                                Err(_) => state.message(
+                                    "Undo worker failed; inspect the recovery journal.",
+                                    true,
+                                ),
+                            }
+                            state.buttons();
+                        }
+                    });
+                }
+            ),
+        );
     }
     fn export(self: &Rc<Self>) {
         let folder = self.destination.text().to_string();

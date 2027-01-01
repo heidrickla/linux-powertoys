@@ -10,7 +10,7 @@ use crate::{CancellationToken, FileLabError};
 
 const CHUNK: usize = 64 * 1024;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Source {
     pub(crate) path: PathBuf,
     version: Version,
@@ -51,6 +51,27 @@ impl Source {
 
     pub(crate) fn verify(&self, file: &File) -> Result<(), FileLabError> {
         self.check_version(&version_of(file, &self.path)?)
+    }
+
+    pub(crate) fn verify_stat(&self, stat: rustix::fs::Stat) -> Result<(), FileLabError> {
+        self.check_version(&version_from_stat(stat, &self.path)?)
+    }
+
+    pub(crate) fn renamed(
+        &self,
+        path: PathBuf,
+        stat: rustix::fs::Stat,
+    ) -> Result<Self, FileLabError> {
+        let version = version_from_stat(stat, &path)?;
+        // rename changes ctime; the inode, size and mtime must remain the same.
+        if version.device != self.version.device
+            || version.inode != self.version.inode
+            || version.len != self.version.len
+            || version.modified != self.version.modified
+        {
+            return Err(FileLabError::SourceChanged(path));
+        }
+        Ok(Self { path, version })
     }
 
     pub(crate) fn chunks(
@@ -161,6 +182,10 @@ fn source_fd(path: &Path) -> Result<(OwnedFd, Version), FileLabError> {
 
 fn version_of(fd: impl rustix::fd::AsFd, path: &Path) -> Result<Version, FileLabError> {
     let stat = fstat(fd).map_err(|error| io_error("inspect source", path, error))?;
+    version_from_stat(stat, path)
+}
+
+fn version_from_stat(stat: rustix::fs::Stat, path: &Path) -> Result<Version, FileLabError> {
     if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile {
         return Err(FileLabError::NotRegularFile(path.to_path_buf()));
     }

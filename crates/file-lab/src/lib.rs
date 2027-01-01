@@ -5,8 +5,10 @@
 
 #![forbid(unsafe_code)]
 
+mod cleanup;
 mod duplicates;
 mod filesystem;
+mod inplace;
 mod locksmith;
 mod rename;
 #[cfg(test)]
@@ -21,7 +23,9 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+pub use cleanup::{CleanupCandidate, CleanupReport, scan_cleanup};
 pub use duplicates::{DuplicateOptions, DuplicateReport, Fingerprint, find_duplicates};
+pub use inplace::{RenameOutcome, RenameReceipt, rename_in_place, undo_rename};
 pub use locksmith::{Holder, HolderReport, KernelLock, find_holders};
 pub use rename::{
     ExportReport, LiteralReplacement, NameCase, Numbering, RenameEntry, RenamePlan, RenameRules,
@@ -60,6 +64,7 @@ pub enum FileLabError {
     Cancelled,
     EmptySelection,
     EmptySearch,
+    InvalidRegex(String),
     NumberingOverflow,
     InvalidPath(PathBuf),
     NonUtf8Name(PathBuf),
@@ -89,6 +94,7 @@ impl fmt::Display for FileLabError {
             Self::Cancelled => f.write_str("Operation cancelled"),
             Self::EmptySelection => f.write_str("Select at least one file"),
             Self::EmptySearch => f.write_str("Enter text to find"),
+            Self::InvalidRegex(error) => write!(f, "Invalid regular expression: {error}"),
             Self::NumberingOverflow => {
                 f.write_str("The selected numbering exceeds the allowed range")
             }

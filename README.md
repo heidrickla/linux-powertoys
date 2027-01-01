@@ -38,7 +38,7 @@ See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the la
 | Tool | Use |
 | --- | --- |
 | File shelf | Drop up to 100 items from different folders, then drag them out as a set or copy their paths. The shelf holds references until closed. |
-| File workshop | Preview names, replacements, case changes and numbering. Export copies to a new folder. Find duplicates with SHA-256 followed by a byte comparison. |
+| File workshop | PowerRename previews names, literal or regular-expression replacements, case changes and numbering. Export copies to a new folder, or explicitly rename originals in a single non-shared directory with no overwrite, a private journal and in-session undo. Find duplicates with SHA-256 followed by a byte comparison. |
 | Screenshot studio | Paste, open or drop a PNG, JPEG or static WebP. Crop, cover details with opaque black, resize, frame and copy a flattened image or save a new PNG. Select a palette swatch to copy its hex code. |
 | Color picker | Sample a pixel through the desktop portal, enter hex values and check foreground and background contrast. |
 | QR transfer | Turn up to 1,024 bytes of text into a QR image or read a code from an image. Inspect the text before opening any link. |
@@ -48,6 +48,7 @@ See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the la
 | Time translator | Convert log timestamps and Unix times to local time, UTC and an IANA zone. Supply an offset when a clock time occurs twice. |
 | Text extractor | Choose or paste an image and extract editable text locally with optional Tesseract OCR and language packs. Review before copying. |
 | File Locksmith | Inspect visible open file or folder handles and kernel locks, without stopping processes. Inaccessible processes and scan limits are reported; this is not a definitive lock check. |
+| Cleanup review | Filter immediate files in a non-hidden home folder by minimum size and age. Individually check candidates, confirm, and use recoverable desktop Trash only. Changed files and unsafe selections are refused. |
 | Disk usage | Scan a selected local directory, compare allocated and logical sizes, and drill into large folders. Read-only and cancellable; links and nested mounts are skipped. |
 | Awake | Request temporary suspend prevention, optionally keeping the display awake. Stop the request or close the app to release it. |
 | Focus timer | Set 1 to 180 minutes. Keep the main window open or minimized. Optionally request suspend prevention and a notification. Pausing or ending the timer releases the request. |
@@ -78,6 +79,8 @@ cargo build --release --locked
 See [installation and upgrades](docs/install.md) for companion status, occupied shortcuts, upgrade and uninstall behavior.
 
 Text extractor uses the optional distribution-provided Tesseract OCR package (for Debian/Ubuntu: `tesseract-ocr tesseract-ocr-eng`). Install additional language packs as needed. It processes images locally and accepts codes such as `eng+spa`.
+
+In-place renames are atomic per file, not per batch. Existing names, shared writable folders and selected hard-link aliases are refused. Undo is available during the same session; private intent journals under `~/.config/linux-powertoys/rename-journals/` support manual recovery after an interruption. Trash is recoverable and does not immediately free disk space.
 
 ## Development
 

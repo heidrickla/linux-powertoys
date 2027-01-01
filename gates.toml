@@ -1,5 +1,5 @@
 # Local landing checks reproduce the desktop CI job's source checks.
-# All six gates run for every change; deny retains the repository's prior local
+# All gates run for every change; deny retains the repository's prior local
 # advisory/bans/licenses/sources check as well.
 # Provide the native prerequisites listed in .github/workflows/checks.yml.
 
@@ -26,3 +26,7 @@ command = ["bash", "-c", "tools/verify.sh \"${CARGO_TARGET_DIR:-target}/debug/li
 [[gate]]
 name = "deny"
 command = ["cargo", "deny", "check"]
+
+[[gate]]
+name = "verify-trash"
+command = ["bash", "tools/verify-trash.sh"]
