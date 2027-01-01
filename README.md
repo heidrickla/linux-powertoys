@@ -46,6 +46,8 @@ See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the la
 | Text compare | Paste two versions, inspect additions and deletions and copy a unified patch with optional context. |
 | Calculator | Evaluate expressions, convert units and estimate transfer duration at a chosen percentage of link speed. |
 | Time translator | Convert log timestamps and Unix times to local time, UTC and an IANA zone. Supply an offset when a clock time occurs twice. |
+| Disk usage | Scan a selected local directory, compare allocated and logical sizes, and drill into large folders. Read-only and cancellable; links and nested mounts are skipped. |
+| Awake | Request temporary suspend prevention, optionally keeping the display awake. Stop the request or close the app to release it. |
 | Focus timer | Set 1 to 180 minutes. Keep the main window open or minimized. Optionally request suspend prevention and a notification. Pausing or ending the timer releases the request. |
 
 ![A configuration comparison with additions, removals and a copyable patch](docs/compare.png)
@@ -74,5 +76,7 @@ cargo build --release --locked
 See [installation and upgrades](docs/install.md) for companion status, occupied shortcuts, upgrade and uninstall behavior.
 
 ## Development
+
+See the [utility roadmap](docs/utility-roadmap.md) for planned additions and platform validation.
 
 See the [development guide](docs/development.md) for builds, tests and the isolated GNOME verification suite. The QR decoder includes [quirc code under the ISC license](notices/rqrr-quirc-ISC.txt).

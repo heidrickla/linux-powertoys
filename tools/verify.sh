@@ -125,7 +125,7 @@ focus_window() {
 }
 "$bin" desk >app.log 2>&1 & app=$!
 focus_window 'Linux PowerToys'
-for page in focus text diff image color qr files calc time keys desk; do
+for page in focus awake text diff image color qr files disk calc time keys desk; do
   "$bin" "$page"
 done
 xdotool key ctrl+k
