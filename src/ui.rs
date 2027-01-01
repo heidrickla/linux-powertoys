@@ -27,6 +27,13 @@ pub const TOOLS: &[Tool] = &[
         group: "",
     },
     Tool {
+        id: "usbip",
+        name: "USB over IP",
+        icon: "drive-removable-media-usb",
+        terms: "usb network remote attach detach device sharing usbip",
+        group: "",
+    },
+    Tool {
         id: "display",
         name: "Power Display",
         icon: "video-display",
@@ -478,6 +485,7 @@ impl Main {
                 "lights" => crate::light_switch::page(),
                 "display" => crate::power_display::page(),
                 "mouse" => crate::mouse_share::page(&self.note),
+                "usbip" => crate::usb_ip::page(),
                 "disk" => self.disk.get_or_init(crate::disk::Disk::new).page(),
                 "cleanup" => self
                     .cleanup

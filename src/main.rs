@@ -29,6 +29,8 @@ mod shelf;
 mod studio;
 mod theme;
 mod ui;
+mod usb_ip;
+mod usb_ip_backend;
 mod workbench;
 mod zoom;
 
