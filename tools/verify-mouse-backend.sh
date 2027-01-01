@@ -48,7 +48,7 @@ for peer in a b; do
   cat "$lab/$peer/cert.pem" "$lab/$peer/key.pem" >"$lab/$peer/tls/deskflow.pem"
   Xvfb -nolisten tcp -screen 0 800x600x24 -displayfd 3 3>"$lab/$peer/display" >"$lab/$peer/xvfb.log" 2>&1 & pids+=("$!")
 done
-for i in {1..40}; do [[ -s $lab/a/display && -s $lab/b/display ]] && break; sleep .1; done
+for _ in {1..40}; do [[ -s $lab/a/display && -s $lab/b/display ]] && break; sleep .1; done
 A=:$(cat "$lab/a/display"); B=:$(cat "$lab/b/display")
 [[ $A =~ ^:[0-9]+$ && $B =~ ^:[0-9]+$ && $A != "$B" ]]
 fingerprint() { openssl x509 -in "$lab/$1/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':' | tr '[:upper:]' '[:lower:]'; }
@@ -65,7 +65,9 @@ sleep 1
 run_peer b "$B" client >"$lab/b/rejected.log" 2>&1 & rejected=$!; pids+=("$rejected")
 sleep 4
 grep -qi 'fingerprint does not match trusted fingerprint' "$lab/a/server.log"
-! grep -q 'client .* has connected' "$lab/a/server.log"
+if grep -q 'client .* has connected' "$lab/a/server.log"; then
+  echo 'Unauthenticated peer was accepted' >&2; exit 1
+fi
 kill "$rejected" 2>/dev/null || true; wait "$rejected" 2>/dev/null || true
 mv "$lab/expected-client" "$lab/a/tls/trusted-clients"
 printf 'fixture-a-local' | DISPLAY="$A" xclip -selection clipboard

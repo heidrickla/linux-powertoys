@@ -230,10 +230,9 @@ pub fn page(note: &Notice) -> BoxUi {
                     stop.set_sensitive(false);
                     consent.set_active(false);
                     warning.set_active(false);
-                    status.set_text(if intentional || result.is_ok() {
-                        "Sharing is off. Temporary pairing discarded."
-                    } else {
-                        result.unwrap_err()
+                    status.set_text(match (intentional, result) {
+                        (true, _) | (_, Ok(())) => "Sharing is off. Temporary pairing discarded.",
+                        (false, Err(error)) => error,
                     });
                 }
                 glib::ControlFlow::Continue
