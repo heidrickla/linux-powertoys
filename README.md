@@ -48,10 +48,11 @@ See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the la
 | Text compare | Paste two versions, inspect additions and deletions and copy a unified patch with optional context. |
 | Calculator | Evaluate expressions, convert units and estimate transfer duration at a chosen percentage of link speed. |
 | Time translator | Convert log timestamps and Unix times to local time, UTC and an IANA zone. Supply an offset when a clock time occurs twice. |
-| Text extractor | Choose or paste an image and extract editable text locally with optional Tesseract OCR and language packs. Review before copying. |
+| Text extractor | Choose or paste an image, or request an interactive desktop screenshot, and extract editable text locally with optional Tesseract OCR and language packs. Review before copying. |
 | File Locksmith | Inspect visible open file or folder handles and kernel locks, without stopping processes. Inaccessible processes and scan limits are reported; this is not a definitive lock check. |
 | Cleanup review | Filter immediate files in a non-hidden home folder by minimum size and age. Individually check candidates, confirm, and use recoverable desktop Trash only. Changed files and unsafe selections are refused. |
 | Disk usage | Scan a selected local directory, compare allocated and logical sizes, and drill into large folders. Read-only and cancellable; links and nested mounts are skipped. |
+| ZoomIt | Magnify a selected image or interactive screenshot, pan with scrollbars, draw red ink, undo or clear annotations, and end the presentation. Static image only; no continuous screen capture. |
 | Power Display | Inspect monitor topology and refresh rates. Change or restore brightness only when the GNOME compositor advertises an active backlight and verifies readback. External DDC/CI is not yet supported. |
 | Light Switch | Set GNOME light, dark or default appearance and opt into a daily schedule while the app is open. Stop and restore the prior preference without overriding a newer external change. |
 | Awake | Request temporary suspend prevention, optionally keeping the display awake. Stop the request or close the app to release it. |
@@ -82,7 +83,7 @@ cargo build --release --locked
 
 See [installation and upgrades](docs/install.md) for companion status, occupied shortcuts, upgrade and uninstall behavior.
 
-Text extractor uses the optional distribution-provided Tesseract OCR package (for Debian/Ubuntu: `tesseract-ocr tesseract-ocr-eng`). Install additional language packs as needed. It processes images locally and accepts codes such as `eng+spa`.
+Text extractor uses the optional distribution-provided Tesseract OCR package (for Debian/Ubuntu: `tesseract-ocr tesseract-ocr-eng`). Install additional language packs as needed. It processes images locally and accepts codes such as `eng+spa`. Capture screen opens the desktop screenshot portal (version 2 or newer); the desktop decides whether area selection is available. No screenshot is requested on startup.
 
 In-place renames are atomic per file, not per batch. Existing names, shared writable folders and selected hard-link aliases are refused. Undo is available during the same session; private intent journals under `~/.config/linux-powertoys/rename-journals/` support manual recovery after an interruption. Trash is recoverable and does not immediately free disk space.
 

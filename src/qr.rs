@@ -275,6 +275,7 @@ pub fn page(note: &Notice) -> BoxUi {
         note,
         "Open image",
         "Paste image",
+        false,
         glib::clone!(
             #[weak]
             source,
