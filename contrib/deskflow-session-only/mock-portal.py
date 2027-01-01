@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Private-bus fixture: expose only portal permission methods and deny input."""
+
 from gi.repository import Gio, GLib
-import sys
 
 xml = """
 <node>
