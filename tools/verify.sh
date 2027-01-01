@@ -125,9 +125,13 @@ focus_window() {
 }
 "$bin" desk >app.log 2>&1 & app=$!
 focus_window 'Linux PowerToys'
-for page in focus awake text diff image color ocr qr files locksmith cleanup disk calc time keys desk; do
+for page in focus lights display awake text diff image color ocr qr files locksmith cleanup disk calc time keys desk; do
   "$bin" "$page"
 done
+"$bin" guide
+focus_window 'Shortcut Guide'
+xdotool key Escape
+focus_window 'Linux PowerToys'
 xdotool key ctrl+k
 focus_window 'PowerToys Run'
 xdotool type --delay 20 '2.5 Gbps to MB/s'

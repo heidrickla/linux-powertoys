@@ -10,13 +10,16 @@ mod desk;
 mod disk;
 mod files;
 mod focus;
+mod guide;
 mod install;
 mod latest;
 mod launcher;
 mod layout;
+mod light_switch;
 mod locksmith;
 mod media;
 mod ocr;
+mod power_display;
 mod qr;
 mod shelf;
 mod studio;
@@ -46,7 +49,7 @@ fn main() -> glib::ExitCode {
                 println!("  {:10} {}", t.id, t.name);
             }
             println!(
-                "  ruler      Measure a rectangle\n  pointer    Locate the pointer\n\nPass paths after files or shelf to add local items.\n\nUser setup: install, doctor, uninstall"
+                "  ruler      Measure a rectangle\n  pointer    Locate the pointer\n  guide      Open searchable shortcut overlay\n\nPass paths after files or shelf to add local items.\n\nUser setup: install, doctor, uninstall"
             );
             return glib::ExitCode::SUCCESS;
         }

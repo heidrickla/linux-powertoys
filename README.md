@@ -31,6 +31,8 @@ Desk layouts adapt to resolution changes and mirrored inputs. Save app presets a
 
 ![A custom layout with an upper pair of zones and three lower zones](docs/editor.png)
 
+Open the searchable Shortcut Guide inside Linux PowerToys or with `linux-powertoys guide`. The GNOME companion attempts `Super+Alt+K`; you can also assign your own shortcut to the guide command in GNOME Keyboard Settings. The guide reports actual companion bindings.
+
 See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the layout picker, pinning, undo, mouse highlighting, rectangle measurement and file shelf.
 
 ## Other tools
@@ -50,6 +52,8 @@ See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the la
 | File Locksmith | Inspect visible open file or folder handles and kernel locks, without stopping processes. Inaccessible processes and scan limits are reported; this is not a definitive lock check. |
 | Cleanup review | Filter immediate files in a non-hidden home folder by minimum size and age. Individually check candidates, confirm, and use recoverable desktop Trash only. Changed files and unsafe selections are refused. |
 | Disk usage | Scan a selected local directory, compare allocated and logical sizes, and drill into large folders. Read-only and cancellable; links and nested mounts are skipped. |
+| Power Display | Inspect monitor topology and refresh rates. Change or restore brightness only when the GNOME compositor advertises an active backlight and verifies readback. External DDC/CI is not yet supported. |
+| Light Switch | Set GNOME light, dark or default appearance and opt into a daily schedule while the app is open. Stop and restore the prior preference without overriding a newer external change. |
 | Awake | Request temporary suspend prevention, optionally keeping the display awake. Stop the request or close the app to release it. |
 | Focus timer | Set 1 to 180 minutes. Keep the main window open or minimized. Optionally request suspend prevention and a notification. Pausing or ending the timer releases the request. |
 
