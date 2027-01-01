@@ -39,7 +39,7 @@ current distribution package index; do not silently download an executable.
    and user-provided config files. Use an isolated runtime/config/state directory,
    fresh certificate validity, and no persisted authorizations.
 3. Start only after affirmative user action on both endpoints and preflight an
-   active, local, unlocked X11 desktop, verified against logind. Wayland is disabled until a backend uses session-only compositor consent. Never open a device directly, request
+   active, local, unlocked X11 desktop, verified against logind. Wayland is available only as explicit experimental opt-in with a separately installed session-only backend and normal compositor consent. The local runtime directory and display socket, portal capabilities, logind session and lock state must validate. Never open a device directly, request
    elevated permissions, bypass a portal, restore remote desktop tokens from a
    prior session, or auto-start a service.
 4. Keep a visible active-state and stop button, local return shortcut, bounded
@@ -56,7 +56,7 @@ current distribution package index; do not silently download an executable.
 
 Clipboard sharing disabled is confirmed by actual isolated test; the receiver may lose its current clipboard. Both graceful and abrupt disconnect released a held modifier in Xvfb. The native GTK controller validates the display and logind session, creates a temporary identity only after Prepare, supervises one backend process with a parent-pipe lifetime and a 30-minute deadline, and stops on lock, sleep, inactive/unavailable session, hidden page or close. It reports a running supervisor, not a confirmed peer connection. The backend itself was tested end-to-end in isolated Xvfb; the complete native session is not yet tested against a real desktop.
 
-The Wayland source at the tested upstream revision requests persistent portal grants and clipboard access independently of the configured network clipboard flag. A fresh config prevents restore-token reuse by this app but does not change backend requests; those permissions are broader than the session-only contract. This version refuses Wayland rather than silently granting persistent permissions. Nested GNOME headless startup previously failed on both the
+The Wayland source at the tested upstream revision requests persistent portal grants and clipboard access independently of the configured network clipboard flag. A fresh config prevents restore-token reuse by this app but does not change backend requests; those permissions are broader than the session-only contract. The experimental Wayland route uses a separately compiled, reviewed session-only variant, never the stock persistent backend. See [source patch and build instructions](../contrib/deskflow-session-only/README.md). The patched version was compiled and exercised with a private mock portal; no live compositor input verification is claimed. Nested GNOME headless startup previously failed on both the
 unchanged baseline and candidate, so require a suitable isolated compositor
 fixture before claiming end-to-end Wayland behavior.
 

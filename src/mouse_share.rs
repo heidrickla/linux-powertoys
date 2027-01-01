@@ -21,10 +21,13 @@ fn minimized(state: gdk::ToplevelState) -> bool {
 pub fn page(note: &Notice) -> BoxUi {
     let (p, _) = crate::common::page(
         "Mouse without Borders",
-        "Share your keyboard and mouse with one explicitly paired computer on your private LAN. Requires the optional Deskflow 1.27.0 backend and an active, unlocked X11 desktop.",
+        "Share your keyboard and mouse with one explicitly paired computer on your private LAN. Requires an active, unlocked local desktop and an optional reviewed backend.",
     );
-    p.append(&body("Wayland is not enabled in this version: the tested Deskflow release requests persistent portal permissions and clipboard access. No service or background startup is installed."));
+    p.append(&body("X11 uses distribution Deskflow 1.27.0. Experimental Wayland requires the separate session-only build and normal desktop portal consent. Live Wayland input has not been validated. No service or background startup is installed."));
     let group = section("1 · Prepare this computer");
+    let wayland_opt =
+        gtk::CheckButton::with_label("Opt in to the experimental, session-only Wayland backend.");
+    group.append(&wayland_opt);
     let prepare = button("Prepare temporary pairing", "primary");
     let fingerprint = gtk::Entry::new();
     fingerprint.set_editable(false);
@@ -92,7 +95,7 @@ pub fn page(note: &Notice) -> BoxUi {
         move |_| note.copy(&fingerprint.text())
     ));
     prepare.connect_clicked(glib::clone!(
-        #[strong] state, #[weak] fingerprint, #[weak] copy, #[weak] start, #[weak] stop, #[weak] status,
+        #[strong] state, #[weak] fingerprint, #[weak] copy, #[weak] start, #[weak] stop, #[weak] status, #[weak] wayland_opt,
         move |prepare| {
             let current = {
                 let mut s = state.borrow_mut();
@@ -101,11 +104,13 @@ pub fn page(note: &Notice) -> BoxUi {
             };
             fingerprint.set_text(""); copy.set_sensitive(false);
             start.set_sensitive(false); prepare.set_sensitive(false); stop.set_sensitive(true);
+            let allow_wayland = wayland_opt.is_active();
+            wayland_opt.set_sensitive(false);
             status.set_text("Checking the desktop and preparing a private session identity…");
             glib::spawn_future_local(glib::clone!(
-                #[strong] state, #[weak] prepare, #[weak] fingerprint, #[weak] copy, #[weak] start, #[weak] stop, #[weak] status,
+                #[strong] state, #[weak] prepare, #[weak] fingerprint, #[weak] copy, #[weak] start, #[weak] stop, #[weak] status, #[weak] wayland_opt,
                 async move {
-                    let result = gio::spawn_blocking(Identity::prepare).await;
+                    let result = gio::spawn_blocking(move || Identity::prepare(allow_wayland)).await;
                     let mut s = state.borrow_mut();
                     if s.generation != current { return; }
                     s.preparing = false;
@@ -117,8 +122,8 @@ pub fn page(note: &Notice) -> BoxUi {
                             copy.set_sensitive(true); start.set_sensitive(true); stop.set_sensitive(true);
                             status.set_text("Temporary identity ready. Verify both fingerprints before starting.");
                         }
-                        Ok(Err(e)) => { stop.set_sensitive(false); status.set_text(e); }
-                        Err(_) => { stop.set_sensitive(false); status.set_text("Pairing preparation failed."); }
+                        Ok(Err(e)) => { stop.set_sensitive(false); wayland_opt.set_sensitive(true); status.set_text(e); }
+                        Err(_) => { stop.set_sensitive(false); wayland_opt.set_sensitive(true); status.set_text("Pairing preparation failed."); }
                     }
                 }
             ));
@@ -126,7 +131,7 @@ pub fn page(note: &Notice) -> BoxUi {
     ));
     start.connect_clicked(glib::clone!(
         #[strong] state, #[weak] prepare, #[weak] fingerprint, #[weak] copy, #[weak] stop, #[weak] status,
-        #[weak] role, #[weak] edge, #[weak] own, #[weak] peer, #[weak] bind, #[weak] address, #[weak] pin, #[weak] consent, #[weak] warning, #[weak] fields,
+        #[weak] role, #[weak] edge, #[weak] own, #[weak] peer, #[weak] bind, #[weak] address, #[weak] pin, #[weak] consent, #[weak] warning, #[weak] fields, #[weak] wayland_opt,
         move |start| {
             let r = if role.selected() == 0 { Role::Controller } else { Role::Receiver };
             if !consent.is_active() || (r == Role::Receiver && !warning.is_active()) {
@@ -149,7 +154,7 @@ pub fn page(note: &Notice) -> BoxUi {
                     start.set_sensitive(false); stop.set_sensitive(true);
                     status.set_text("Session supervisor started. Await the other computer; connection is not independently confirmed. Stop at either computer.");
                 }
-                Err(e) => { start.set_sensitive(false); stop.set_sensitive(false); fingerprint.set_text(""); copy.set_sensitive(false); status.set_text(e); }
+                Err(e) => { start.set_sensitive(false); stop.set_sensitive(false); fingerprint.set_text(""); copy.set_sensitive(false); wayland_opt.set_sensitive(true); status.set_text(e); }
             }
         }
     ));
@@ -158,6 +163,8 @@ pub fn page(note: &Notice) -> BoxUi {
         state,
         #[weak]
         prepare,
+        #[weak]
+        wayland_opt,
         #[weak]
         fingerprint,
         #[weak]
@@ -188,6 +195,7 @@ pub fn page(note: &Notice) -> BoxUi {
                 status.set_text("Stopping the supervised session…");
             } else {
                 prepare.set_sensitive(true);
+                wayland_opt.set_sensitive(true);
                 fields.set_sensitive(true);
                 stop.set_sensitive(false);
                 status.set_text("Sharing is off. Temporary pairing discarded.");
@@ -203,6 +211,8 @@ pub fn page(note: &Notice) -> BoxUi {
             status,
             #[weak]
             prepare,
+            #[weak]
+            wayland_opt,
             #[weak]
             fingerprint,
             #[weak]
@@ -227,6 +237,7 @@ pub fn page(note: &Notice) -> BoxUi {
                     let intentional = !running.waiting();
                     s.running.take();
                     prepare.set_sensitive(true);
+                    wayland_opt.set_sensitive(true);
                     fields.set_sensitive(true);
                     fingerprint.set_text("");
                     copy.set_sensitive(false);
@@ -249,6 +260,8 @@ pub fn page(note: &Notice) -> BoxUi {
         state,
         #[weak]
         prepare,
+        #[weak]
+        wayland_opt,
         #[weak]
         fingerprint,
         #[weak]
@@ -284,6 +297,7 @@ pub fn page(note: &Notice) -> BoxUi {
                 status.set_text("Stopping: the sharing page was hidden or minimized.");
             } else {
                 prepare.set_sensitive(true);
+                wayland_opt.set_sensitive(true);
                 fields.set_sensitive(true);
                 status.set_text("Sharing is off. Temporary pairing discarded.");
             }
