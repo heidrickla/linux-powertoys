@@ -20,6 +20,13 @@ pub const TOOLS: &[Tool] = &[
         group: "Workspace",
     },
     Tool {
+        id: "mouse",
+        name: "Mouse without Borders",
+        icon: "input-mouse",
+        terms: "keyboard mouse sharing deskflow pairing peer LAN switch computers",
+        group: "",
+    },
+    Tool {
         id: "display",
         name: "Power Display",
         icon: "video-display",
@@ -470,6 +477,7 @@ impl Main {
                 "awake" => crate::awake::page(),
                 "lights" => crate::light_switch::page(),
                 "display" => crate::power_display::page(),
+                "mouse" => crate::mouse_share::page(&self.note),
                 "disk" => self.disk.get_or_init(crate::disk::Disk::new).page(),
                 "cleanup" => self
                     .cleanup
