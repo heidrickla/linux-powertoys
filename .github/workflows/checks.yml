@@ -39,12 +39,12 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=3 -qq update
           sudo apt-get -o Acquire::Retries=3 -qq install --no-install-recommends -y \
-            libgtk-4-dev dbus-x11 xvfb xdotool xclip fonts-dejavu-core adwaita-icon-theme desktop-file-utils
+            libgtk-4-dev dbus-x11 xvfb xdotool xclip fonts-dejavu-core adwaita-icon-theme desktop-file-utils tesseract-ocr tesseract-ocr-eng
       - name: Format, lint, test and build
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --locked --all-targets -- -D warnings
-          cargo test --workspace --locked
+          PT_REQUIRE_OCR=1 cargo test --workspace --locked
           cargo build --locked
       - name: Test the app and clipboard on an isolated display
         run: tools/verify.sh target/debug/linux-powertoys --app-only

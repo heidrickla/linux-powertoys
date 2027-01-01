@@ -46,6 +46,8 @@ See the [keyboard shortcuts](docs/desk-layouts.md#keyboard-shortcuts) for the la
 | Text compare | Paste two versions, inspect additions and deletions and copy a unified patch with optional context. |
 | Calculator | Evaluate expressions, convert units and estimate transfer duration at a chosen percentage of link speed. |
 | Time translator | Convert log timestamps and Unix times to local time, UTC and an IANA zone. Supply an offset when a clock time occurs twice. |
+| Text extractor | Choose or paste an image and extract editable text locally with optional Tesseract OCR and language packs. Review before copying. |
+| File Locksmith | Inspect visible open file or folder handles and kernel locks, without stopping processes. Inaccessible processes and scan limits are reported; this is not a definitive lock check. |
 | Disk usage | Scan a selected local directory, compare allocated and logical sizes, and drill into large folders. Read-only and cancellable; links and nested mounts are skipped. |
 | Awake | Request temporary suspend prevention, optionally keeping the display awake. Stop the request or close the app to release it. |
 | Focus timer | Set 1 to 180 minutes. Keep the main window open or minimized. Optionally request suspend prevention and a notification. Pausing or ending the timer releases the request. |
@@ -74,6 +76,8 @@ cargo build --release --locked
 ```
 
 See [installation and upgrades](docs/install.md) for companion status, occupied shortcuts, upgrade and uninstall behavior.
+
+Text extractor uses the optional distribution-provided Tesseract OCR package (for Debian/Ubuntu: `tesseract-ocr tesseract-ocr-eng`). Install additional language packs as needed. It processes images locally and accepts codes such as `eng+spa`.
 
 ## Development
 

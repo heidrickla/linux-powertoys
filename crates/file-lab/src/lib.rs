@@ -7,6 +7,7 @@
 
 mod duplicates;
 mod filesystem;
+mod locksmith;
 mod rename;
 #[cfg(test)]
 mod tests;
@@ -21,6 +22,7 @@ use std::sync::{
 };
 
 pub use duplicates::{DuplicateOptions, DuplicateReport, Fingerprint, find_duplicates};
+pub use locksmith::{Holder, HolderReport, KernelLock, find_holders};
 pub use rename::{
     ExportReport, LiteralReplacement, NameCase, Numbering, RenameEntry, RenamePlan, RenameRules,
     export_copies, preview_rename,

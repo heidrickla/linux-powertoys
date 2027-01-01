@@ -76,6 +76,13 @@ pub const TOOLS: &[Tool] = &[
         group: "",
     },
     Tool {
+        id: "ocr",
+        name: "Text extractor",
+        icon: "edit-select-all",
+        terms: "ocr screenshot text recognition image extract tesseract",
+        group: "",
+    },
+    Tool {
         id: "qr",
         name: "QR transfer",
         icon: "view-app-grid",
@@ -88,6 +95,13 @@ pub const TOOLS: &[Tool] = &[
         icon: "folder-projects",
         terms: "powerrename power rename batch checksum sha256 hash duplicates copies",
         group: "Utilities",
+    },
+    Tool {
+        id: "locksmith",
+        name: "File Locksmith",
+        icon: "system-search",
+        terms: "process handles open files locked inode",
+        group: "",
     },
     Tool {
         id: "disk",
@@ -217,6 +231,7 @@ pub struct Main {
     _display_changes: Option<gio::SignalSubscription>,
     focus: Rc<crate::focus::Focus>,
     disk: std::cell::OnceCell<Rc<crate::disk::Disk>>,
+    locksmith: std::cell::OnceCell<Rc<crate::locksmith::Locksmith>>,
     files: std::cell::OnceCell<Rc<crate::files::Workshop>>,
     studio: std::cell::OnceCell<Rc<crate::studio::Studio>>,
     note: Notice,
@@ -344,6 +359,7 @@ impl Main {
             desk,
             focus,
             disk: Default::default(),
+            locksmith: Default::default(),
             note,
             files: Default::default(),
             studio: Default::default(),
@@ -413,10 +429,15 @@ impl Main {
                 "calc" => crate::workbench::calculator(&self.note),
                 "time" => crate::clocks::page(&self.note),
                 "qr" => crate::qr::page(&self.note),
+                "ocr" => crate::ocr::page(&self.note),
                 "color" => crate::color::page(&self.note),
                 "focus" => self.focus.page(),
                 "awake" => crate::awake::page(),
                 "disk" => self.disk.get_or_init(crate::disk::Disk::new).page(),
+                "locksmith" => self
+                    .locksmith
+                    .get_or_init(crate::locksmith::Locksmith::new)
+                    .page(),
                 "files" => self
                     .files
                     .get_or_init(|| crate::files::Workshop::new(&self.note))
