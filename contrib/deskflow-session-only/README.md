@@ -21,12 +21,16 @@ session observed InputCapture CreateSession (keyboard+pointer), RemoteDesktop
 CreateSession and SelectDevices (keyboard+pointer, persist_mode=0, no restore
 token) and Start. Both permission denials exited in three consecutive isolated fixture runs after the event-queue termination correction. No clipboard request was
 observed; linked dynamic symbols did not include clipboard, restore-token or
-global-shortcut calls. This validates the requested permission scope, not live
-Wayland input sharing; no production system or desktop was touched.
+global-shortcut calls. This validates the requested permission scope. Actual Wayland input sharing
+was separately verified using two disposable Ubuntu 26.10 GNOME 51 Wayland
+guests: edge activation, remote F8 and Shift press/release, a remote mouse-button click, local return shortcut
+and lock/Stop cleanup. A virtual relative USB mouse was needed to trigger the
+barrier; physical devices and other compositors remain unverified. No production
+system or desktop was touched.
 
 The optional backend is deliberately separate from the distribution X11 core.
-Do not install or enable it automatically. A proper isolated Wayland compositor
-test is still needed before claiming end-to-end support. Run the supplied
+Do not install or enable it automatically. Keep the experimental designation until broader compositor and hardware
+coverage is available. Run the supplied
 mock portal under a private bus; it returns denial rather than granting
 actual input access.
 

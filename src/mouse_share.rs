@@ -23,7 +23,7 @@ pub fn page(note: &Notice) -> BoxUi {
         "Mouse without Borders",
         "Share your keyboard and mouse with one explicitly paired computer on your private LAN. Requires an active, unlocked local desktop and an optional reviewed backend.",
     );
-    p.append(&body("X11 uses distribution Deskflow 1.27.0. Experimental Wayland requires the separate session-only build and normal desktop portal consent. Live Wayland input has not been validated. No service or background startup is installed."));
+    p.append(&body("X11 uses distribution Deskflow 1.27.0. Experimental Wayland requires the separate session-only build and normal desktop portal consent. Input transfer was tested in two isolated GNOME 51 Wayland guests; other compositors remain experimental. No service or background startup is installed."));
     let group = section("1 · Prepare this computer");
     let wayland_opt =
         gtk::CheckButton::with_label("Opt in to the experimental, session-only Wayland backend.");
