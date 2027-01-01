@@ -669,6 +669,40 @@ pub fn detachable(p: &Port) -> bool {
             .iter()
             .any(|e| number(&e.path().join("bInterfaceClass"), 16).is_none_or(|c| c == 8))
 }
+fn wait_for_empty_port(
+    selected: &Port,
+    mut read: impl FnMut() -> Result<Vec<Port>>,
+    timeout: Duration,
+    interval: Duration,
+) -> Result<()> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        let snapshot = read()?;
+        let current = snapshot
+            .iter()
+            .find(|p| p.number == selected.number)
+            .ok_or("Virtual port disappeared during detach; refresh actual state.")?;
+        if current.status == 4 {
+            return Ok(());
+        }
+        // Do not confuse an unrelated reattachment on the same port with
+        // completion of this request. Transient teardown can clear identifiers.
+        if (current.devid != 0 && current.devid != selected.devid)
+            || (current.socket.bytes().any(|b| b != b'0') && current.socket != selected.socket)
+        {
+            return Err(
+                "Virtual port changed or was reused during detach; refresh actual state.".into(),
+            );
+        }
+        let Some(remaining) = deadline
+            .checked_duration_since(Instant::now())
+            .filter(|d| !d.is_zero())
+        else {
+            return Err("Detach command completed but the port did not become empty before the readback deadline. Refresh actual state.".into());
+        };
+        std::thread::sleep(remaining.min(interval));
+    }
+}
 pub fn detach(selected: &Port) -> Result<()> {
     let fresh = ports()?;
     if !fresh.contains(selected) || !detachable(selected) {
@@ -681,15 +715,14 @@ pub fn detach(selected: &Port) -> Result<()> {
         "--port".into(),
         selected.number.to_string(),
     ])?;
-    let after = ports()?;
-    if after
-        .iter()
-        .any(|p| p.number == selected.number && p.status == 4)
-    {
-        Ok(())
-    } else {
-        Err("Detach returned success but the port is not verified empty.".into())
-    }
+    // usbip detach queues a kernel event; the sysfs port can still be
+    // occupied when the userspace command exits. Verify asynchronous teardown.
+    wait_for_empty_port(
+        selected,
+        ports,
+        Duration::from_secs(5),
+        Duration::from_millis(150),
+    )
 }
 
 #[cfg(test)]
@@ -890,5 +923,65 @@ mod tests {
         )
         .unwrap();
         assert!(read_ports_at(tmp.path()).is_err());
+    }
+    #[test]
+    fn detach_readback_waits_for_async_kernel_teardown_and_rejects_reuse() {
+        let selected = Port {
+            number: 0,
+            status: 6,
+            speed: 2,
+            devid: 0x10003,
+            local: "3-1".into(),
+            socket: "000003".into(),
+        };
+        let mut empty = selected.clone();
+        empty.status = 4;
+        empty.devid = 0;
+        empty.socket = "000000".into();
+        empty.local = "0-0".into();
+        let mut calls = 0;
+        assert!(
+            wait_for_empty_port(
+                &selected,
+                || {
+                    calls += 1;
+                    Ok(vec![if calls < 3 {
+                        selected.clone()
+                    } else {
+                        empty.clone()
+                    }])
+                },
+                Duration::from_secs(1),
+                Duration::from_millis(1)
+            )
+            .is_ok()
+        );
+        assert_eq!(calls, 3);
+        assert!(
+            wait_for_empty_port(
+                &selected,
+                || Ok(vec![selected.clone()]),
+                Duration::ZERO,
+                Duration::ZERO
+            )
+            .is_err()
+        );
+        let mut reused = selected.clone();
+        reused.devid = 0x10004;
+        reused.socket = "000004".into();
+        let mut calls = 0;
+        assert!(
+            wait_for_empty_port(
+                &selected,
+                || {
+                    calls += 1;
+                    Ok(vec![reused.clone()])
+                },
+                Duration::from_secs(1),
+                Duration::ZERO
+            )
+            .is_err()
+        );
+        assert_eq!(calls, 1);
     }
 }
