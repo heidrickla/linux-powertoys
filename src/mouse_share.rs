@@ -3,7 +3,7 @@ use crate::{
     mouse_pair::{Edge, Pair, Role},
     mouse_session::{Identity, Running},
 };
-use gtk::{gio, glib, prelude::*};
+use gtk::{gdk, gio, glib, prelude::*};
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 #[derive(Default)]
@@ -12,6 +12,10 @@ struct State {
     running: Option<Running>,
     generation: u64,
     preparing: bool,
+}
+
+fn minimized(state: gdk::ToplevelState) -> bool {
+    state.contains(gdk::ToplevelState::MINIMIZED)
 }
 
 pub fn page(note: &Notice) -> BoxUi {
@@ -239,9 +243,9 @@ pub fn page(note: &Notice) -> BoxUi {
             }
         ),
     );
-    // Sharing stops if the tool is hidden or the window is minimized.
-    p.connect_unmap(glib::clone!(
-        #[strong]
+    // A single stop path serves widget hiding and native toplevel minimization.
+    let stop_hidden = Rc::new(glib::clone!(
+        #[weak]
         state,
         #[weak]
         prepare,
@@ -261,7 +265,7 @@ pub fn page(note: &Notice) -> BoxUi {
         consent,
         #[weak]
         warning,
-        move |_| {
+        move || {
             let mut s = state.borrow_mut();
             if !s.preparing && s.identity.is_none() && s.running.is_none() {
                 return;
@@ -277,7 +281,7 @@ pub fn page(note: &Notice) -> BoxUi {
             stop.set_sensitive(false);
             if let Some(running) = s.running.as_mut() {
                 running.stop();
-                status.set_text("Stopping: the sharing page was hidden.");
+                status.set_text("Stopping: the sharing page was hidden or minimized.");
             } else {
                 prepare.set_sensitive(true);
                 fields.set_sensitive(true);
@@ -285,8 +289,41 @@ pub fn page(note: &Notice) -> BoxUi {
             }
         }
     ));
+    p.connect_unmap({
+        let stop_hidden = stop_hidden.clone();
+        move |_| stop_hidden()
+    });
+    let surface_handler = Rc::new(RefCell::new(None::<(gdk::Toplevel, glib::SignalHandlerId)>));
+    p.connect_realize({
+        let stop_hidden = stop_hidden.clone();
+        let surface_handler = surface_handler.clone();
+        move |page| {
+            if let Some((surface, id)) = surface_handler.borrow_mut().take() {
+                surface.disconnect(id);
+            }
+            if let Some(surface) = page
+                .native()
+                .and_then(|n| n.surface())
+                .and_downcast::<gdk::Toplevel>()
+            {
+                let callback = stop_hidden.clone();
+                let id = surface.connect_state_notify(move |surface| {
+                    if minimized(surface.state()) {
+                        callback();
+                    }
+                });
+                if minimized(surface.state()) {
+                    stop_hidden();
+                }
+                *surface_handler.borrow_mut() = Some((surface, id));
+            }
+        }
+    });
     let timer = Rc::new(RefCell::new(Some(tick)));
     p.connect_unrealize(move |_| {
+        if let Some((surface, id)) = surface_handler.borrow_mut().take() {
+            surface.disconnect(id);
+        }
         if let Some(tick) = timer.borrow_mut().take() {
             tick.remove();
         }
@@ -297,4 +334,18 @@ pub fn page(note: &Notice) -> BoxUi {
         s.running.take();
     });
     wrapped(&p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn minimization_stops_sharing_even_with_other_native_states() {
+        assert!(minimized(gdk::ToplevelState::MINIMIZED));
+        assert!(minimized(
+            gdk::ToplevelState::MINIMIZED | gdk::ToplevelState::MAXIMIZED
+        ));
+        assert!(!minimized(gdk::ToplevelState::MAXIMIZED));
+        assert!(!minimized(gdk::ToplevelState::empty()));
+    }
 }
